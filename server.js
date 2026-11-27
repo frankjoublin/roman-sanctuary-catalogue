@@ -1024,6 +1024,9 @@ const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=u
 
 const server = http.createServer(async (req, res) => {
   try {
+    if (req.url === '/api/version' && req.method === 'GET') {
+      return send(res, 200, { version: currentVersion });
+    }
     if (req.url === '/api/update/check' && req.method === 'GET') {
       const repository = githubRepository();
       if (!repository) return send(res, 200, { configured: false, currentVersion, available: false });

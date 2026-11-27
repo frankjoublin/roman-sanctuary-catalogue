@@ -1582,7 +1582,6 @@ async function augmentExistingCatalogue(colony, sanctuaries, selectedExcerpts) {
   });
   if (selectedColony?.id === colony.id) {
     const correctionSummary = `${flaggedFacts} ${flaggedFacts === 1 ? 'Fakt' : 'Fakten'} und ${flaggedReferences} ${flaggedReferences === 1 ? 'Beleg' : 'Belege'} zur Prüfung markiert`;
-    $('modeLabel').textContent = 'OpenAI verbunden';
     renderCatalogueDrafts(entries, sourceNumbers);
     $('draftStatus').className = changed ? 'draft-status success' : 'draft-status';
     $('draftStatus').textContent = changed
@@ -1673,7 +1672,6 @@ async function generateDraft() {
     });
     const skippedMessage = skipped.length ? ` Kein Eintrag für ${skipped.join(', ')}, da keine passenden ausgewählten Belege vorliegen.` : '';
     if (selectedColony?.id === colony.id) {
-      $('modeLabel').textContent = mode === 'openai' ? 'OpenAI verbunden' : 'Lokaler Demomodus';
       $('draftStatus').className = 'draft-status success';
       $('draftStatus').textContent = `${generatedCount} Katalogeinträge als Entwurf erstellt${mode === 'openai' ? ' – bitte alle Felder und Quellen prüfen' : ' im lokalen Demomodus'}.${skippedMessage}`;
       renderCatalogueDrafts(completeEntries, sourceNumbers);
@@ -2755,6 +2753,10 @@ async function checkForUpdates() {
     const response = await fetch('/api/update/check', { cache: 'no-store' });
     if (!response.ok) return;
     const update = await response.json();
+    if (update.currentVersion) {
+      $('appVersionLabel').textContent = `Version ${update.currentVersion}`;
+      $('appVersionLabel').title = `Installierte GitHub-Version ${update.currentVersion}`;
+    }
     if (!update.available) return;
     const button = $('updateBtn');
     button.hidden = false;
@@ -2764,6 +2766,20 @@ async function checkForUpdates() {
   }
 }
 
+async function loadAppVersion() {
+  try {
+    const response = await fetch('/api/version', { cache: 'no-store' });
+    if (!response.ok) return;
+    const { version } = await response.json();
+    if (!version) return;
+    $('appVersionLabel').textContent = `Version ${version}`;
+    $('appVersionLabel').title = `Installierte GitHub-Version ${version}`;
+  } catch {
+    // The local app version remains optional UI metadata.
+  }
+}
+
+loadAppVersion();
 checkForUpdates();
 window.setInterval(checkForUpdates, 30 * 60 * 1000);
 load().catch((error) => { $('pageTitle').textContent = 'Arbeitsbereich nicht geladen'; $('pageSubtitle').textContent = error.message; });

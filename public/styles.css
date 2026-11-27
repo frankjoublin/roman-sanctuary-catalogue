@@ -387,7 +387,7 @@ button
   color:#7d899e;
   font-size:14px;
 }
-.mode-pill
+.version-pill
 {
   display:flex;
   align-items:center;
@@ -399,12 +399,10 @@ button
   padding:8px 11px;
   border-radius:30px;
 }
-.pulse
+.version-pill .ti
 {
-  width:7px;
-  height:7px;
-  border-radius:50%;
-  background:#69b393;
+  color:#7481a0;
+  font-size:14px;
 }
 .workspace-grid
 {
