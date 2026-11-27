@@ -1,7 +1,7 @@
 param(
   [Parameter(Mandatory = $true)][string]$AppRoot,
   [Parameter(Mandatory = $true)][string]$ArchivePath,
-  [Parameter(Mandatory = $true)][int]$CurrentProcessId
+  [Parameter(Mandatory = $true)][int]$Port
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,6 +12,8 @@ $BackupRoot = Join-Path $WorkRoot 'backup'
 $LogPath = Join-Path $env:TEMP 'sanctuary-catalogue-update.log'
 $AllowedDirectories = @('public', 'scripts')
 $AllowedFiles = @('server.js', 'package.json', 'package-lock.json', 'start-server.cmd', 'stop-server.cmd', 'README.md', '.env.example')
+$ListenerWasClosed = $false
+$UpdateSucceeded = $false
 
 function Write-UpdateLog([string]$Message) {
   try { Add-Content -LiteralPath $LogPath -Value ("{0:u} {1}" -f (Get-Date), $Message) } catch {}
@@ -53,14 +55,15 @@ try {
     }
   }
 
-  $processDeadline = (Get-Date).AddSeconds(60)
-  while ((Get-Process -Id $CurrentProcessId -ErrorAction SilentlyContinue) -and (Get-Date) -lt $processDeadline) {
+  $listenerDeadline = (Get-Date).AddSeconds(60)
+  while ((Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue) -and (Get-Date) -lt $listenerDeadline) {
     Start-Sleep -Milliseconds 300
   }
-  if (Get-Process -Id $CurrentProcessId -ErrorAction SilentlyContinue) {
-    throw 'The running application did not close in time.'
+  if (Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue) {
+    throw 'The running application did not release its port in time.'
   }
-  Write-UpdateLog 'The old server process has closed.'
+  $ListenerWasClosed = $true
+  Write-UpdateLog 'The old application listener has closed.'
 
   $namesToCopy = @($AllowedDirectories + $AllowedFiles)
   foreach ($name in $namesToCopy) {
@@ -85,15 +88,19 @@ try {
     }
     Write-UpdateLog 'Application files copied; starting the updated server.'
     $newAppProcess = Start-Application
-    Start-Sleep -Seconds 3
-    $port = 4317
-    $envFile = Join-Path $AppRoot '.env'
-    if (Test-Path -LiteralPath $envFile) {
-      $portLine = Get-Content -LiteralPath $envFile | Where-Object { $_ -match '^\s*PORT\s*=\s*\d+' } | Select-Object -First 1
-      if ($portLine -match '^\s*PORT\s*=\s*(\d+)') { $port = [int]$Matches[1] }
+    $healthDeadline = (Get-Date).AddSeconds(45)
+    $isHealthy = $false
+    while (-not $isHealthy -and (Get-Date) -lt $healthDeadline) {
+      try {
+        $health = Invoke-WebRequest -Uri "http://127.0.0.1:$Port/" -TimeoutSec 4 -UseBasicParsing
+        $isHealthy = $health.StatusCode -eq 200
+      }
+      catch {
+        Start-Sleep -Seconds 1
+      }
     }
-    $health = Invoke-WebRequest -Uri "http://127.0.0.1:$port/api/update/check" -TimeoutSec 4 -UseBasicParsing
-    if ($health.StatusCode -ne 200) { throw 'The updated application did not become ready.' }
+    if (-not $isHealthy) { throw 'The updated application did not become ready.' }
+    $UpdateSucceeded = $true
     Write-UpdateLog 'The update was installed and the application restarted.'
   }
   catch {
@@ -114,11 +121,14 @@ try {
 }
 catch {
   Write-UpdateLog ("Update could not be completed. " + $_.Exception.Message)
-  if (-not (Get-Process -Id $CurrentProcessId -ErrorAction SilentlyContinue)) {
-    try { Start-Application } catch { Write-UpdateLog ("Could not restart application: " + $_.Exception.Message) }
-  }
 }
 finally {
   Remove-Item -LiteralPath $WorkRoot -Recurse -Force -ErrorAction SilentlyContinue
   Remove-Item -LiteralPath (Split-Path -Parent $ArchivePath) -Recurse -Force -ErrorAction SilentlyContinue
 }
+
+if ($UpdateSucceeded) { exit 0 }
+if ($ListenerWasClosed) {
+  Write-UpdateLog 'The previous application files were restored; the existing server will resume listening.'
+}
+exit 1

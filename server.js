@@ -1073,17 +1073,29 @@ const server = http.createServer(async (req, res) => {
       updateInProgress = true;
       const updater = spawn('powershell.exe', [
         '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', helperPath,
-        '-AppRoot', root, '-ArchivePath', archivePath, '-CurrentProcessId', String(process.pid)
-      ], { detached: true, stdio: 'ignore', windowsHide: true });
+        '-AppRoot', root, '-ArchivePath', archivePath, '-Port', String(port)
+      ], { stdio: 'ignore', windowsHide: true });
       updater.once('error', (error) => {
         updateInProgress = false;
         console.error('Could not launch app updater:', error);
         if (!res.headersSent) send(res, 500, { error: 'Die Aktualisierung konnte nicht gestartet werden.' });
       });
       updater.once('spawn', () => {
-        updater.unref();
         send(res, 202, { accepted: true, version: latestVersion });
-        setTimeout(() => server.close(() => process.exit(0)), 1200);
+        const shutdownTimer = setTimeout(() => server.close(), 1200);
+        updater.once('close', (code) => {
+          clearTimeout(shutdownTimer);
+          if (code === 0) {
+            process.exit(0);
+            return;
+          }
+          updateInProgress = false;
+          if (!server.listening) {
+            server.listen(port, '127.0.0.1', () => {
+              console.error('Update did not complete; the current application was restored.');
+            });
+          }
+        });
       });
       return;
     }
