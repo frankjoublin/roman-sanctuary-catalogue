@@ -1,0 +1,9 @@
+.env
+node_modules/
+.env.*
+!.env.example
+prototype-data/*
+!prototype-data/.gitkeep
+data/
+doc/
+*.backup.json

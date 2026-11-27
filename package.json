@@ -1,0 +1,16 @@
+{
+  "name": "roman-sanctuary-catalogue",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Local prototype for source-linked Roman sanctuary catalogue drafting",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/frankjoublin/roman-sanctuary-catalogue.git"
+  },
+  "scripts": {
+    "start": "node --use-system-ca server.js"
+  },
+  "dependencies": {
+    "@tabler/icons-webfont": "^3.50.0"
+  }
+}

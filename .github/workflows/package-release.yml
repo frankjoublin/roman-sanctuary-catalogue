@@ -1,0 +1,44 @@
+name: Package Marion's one-click update
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - name: Check out the released version
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install app dependencies
+        run: npm ci --omit=dev
+
+      - name: Confirm release tag matches app version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          if ($env:RELEASE_TAG -ne "v$version") { throw "Release tag must be v$version to match package.json." }
+
+      - name: Build update package
+        shell: pwsh
+        run: ./scripts/package-release.ps1 -OutputPath "$env:RUNNER_TEMP\sanctuary-catalogue-update.zip"
+
+      - name: Attach update package to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: gh release upload "${{ github.event.release.tag_name }}" "$env:RUNNER_TEMP\sanctuary-catalogue-update.zip" --clobber

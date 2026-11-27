@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Heiligtümer Katalog</title>
+  <link rel="stylesheet" href="/vendor/tabler-icons/tabler-icons.min.css">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark"><i class="ti ti-building-bank" aria-hidden="true"></i></div>
+        <div><strong>Heiligtümer</strong><span>Katalogarbeitsbereich</span></div>
+      </div>
+      <div class="sidebar-heading"><div class="sidebar-label">ARBEITSBEREICH</div><button type="button" class="sidebar-add-btn" id="newColonyBtn" title="Neue Kolonie anlegen" aria-label="Neue Kolonie anlegen"><i class="ti ti-plus" aria-hidden="true"></i></button></div>
+      <nav id="colonyNav" class="colony-nav"></nav>
+      <div class="sidebar-note">
+        <span class="status-dot"></span>
+        <div><strong>Lokaler Arbeitsbereich</strong><small>Quellen bleiben auf diesem Computer</small></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div><div class="eyebrow">RÖMISCHE HEILIGTÜMER</div><h1 id="pageTitle">Katalogarbeitsbereich</h1></div>
+        <div class="top-actions">
+          <button class="ghost-btn icon-text-btn" id="referencesBtn" title="Gemeinsame Literatur verwalten"><i class="ti ti-books" aria-hidden="true"></i><span>Literatur</span></button>
+          <button class="ghost-btn icon-text-btn" id="saveBtn"><i class="ti ti-device-floppy" aria-hidden="true"></i><span id="saveLabel">Änderungen speichern</span></button>
+          <button class="update-available-btn" id="updateBtn" type="button" title="Neue Version installieren" hidden><i class="ti ti-cloud-download" aria-hidden="true"></i><span>Update verfügbar</span></button>
+          <div class="avatar">MB</div>
+        </div>
+      </header>
+
+      <section class="intro-row">
+        <div><p id="pageSubtitle">Quellenbezogene Katalogeinträge mit vorsichtiger KI-Unterstützung.</p></div>
+        <div class="mode-pill"><span class="pulse"></span><span id="modeLabel">Lokaler Demomodus</span></div>
+      </section>
+
+      <div class="workspace-grid">
+        <section class="card excerpts-card">
+          <div class="card-heading">
+            <div><div class="section-kicker">BELEGEBENE</div><h2 id="sanctuaryName">Kolonie auswählen</h2></div>
+            <div class="excerpt-toolbar">
+              <button class="mini-btn icon-only ai-action-btn" id="importBtn" title="Auszüge importieren" aria-label="Auszüge importieren"><i class="ti ti-file-import" aria-hidden="true"></i></button>
+              <button class="mini-btn icon-only ai-action-btn" id="importPdfBtn" title="Auszüge aus PDF mit KI extrahieren" aria-label="Auszüge aus PDF extrahieren"><i class="ti ti-file-type-pdf" aria-hidden="true"></i></button>
+              <button class="mini-btn icon-only ai-action-btn" id="importImageBtn" title="Auszüge aus Bild mit KI extrahieren" aria-label="Auszüge aus Bild extrahieren"><i class="ti ti-camera-up" aria-hidden="true"></i></button>
+              <button class="mini-btn icon-only" id="exportBtn" title="Alle Auszüge als Word-Datei exportieren" aria-label="Alle Auszüge als Word-Datei exportieren"><i class="ti ti-file-export" aria-hidden="true"></i></button>
+              <button class="mini-btn icon-only ai-action-btn" id="searchLocationBtn" title="Standort der Kolonie mit KI im Web recherchieren" aria-label="Standort der Kolonie im Web recherchieren"><i class="ti ti-world-search" aria-hidden="true"></i></button>
+              <button class="mini-btn icon-only" id="addExcerptBtn" title="Auszug hinzufügen" aria-label="Auszug hinzufügen"><i class="ti ti-plus" aria-hidden="true"></i></button>
+              <button class="mini-btn icon-only ai-action-btn" id="refreshExcerptsBtn" title="Heiligtümer erkennen und Auszüge mit OpenAI zuordnen" aria-label="Heiligtümer erkennen und Auszüge zuordnen"><i class="ti ti-refresh" aria-hidden="true"></i></button>
+              <button class="mini-btn icon-only" id="selectAllExcerptsBtn" title="Alle Auszüge auswählen" aria-label="Alle Auszüge auswählen"><i class="ti ti-select-all" aria-hidden="true"></i></button>
+              <button class="mini-btn icon-only" id="deselectExcerptsBtn" title="Auswahl aufheben" aria-label="Auswahl aufheben"><i class="ti ti-deselect" aria-hidden="true"></i></button>
+              <button class="mini-btn icon-only danger-mini" id="clearExcerptsBtn" title="Auszüge dieser Auswahl löschen" aria-label="Auszüge dieser Auswahl löschen"><i class="ti ti-playlist-x" aria-hidden="true"></i></button>
+              <input id="importInput" type="file" accept=".docx,.json,application/json" hidden>
+              <input id="pdfImportInput" type="file" accept=".pdf,application/pdf" hidden>
+              <input id="imageImportInput" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" hidden>
+            </div>
+          </div>
+          <div id="excerptList" class="excerpt-list"></div>
+        </section>
+
+        <section class="card draft-card">
+          <div class="card-heading">
+            <div><div class="section-kicker">ARBEITSENTWURF</div><h2>Katalogeintrag</h2></div>
+            <div class="catalogue-actions">
+              <button id="importCatalogueBtn" class="mini-btn icon-only ai-action-btn" title="Katalogeintrag aus Word importieren und strukturieren" aria-label="Katalogeintrag aus Word importieren"><i class="ti ti-file-import" aria-hidden="true"></i></button>
+              <button id="exportCatalogueBtn" class="mini-btn icon-only" title="Katalog als Word-Datei exportieren" aria-label="Katalog als Word-Datei exportieren"><i class="ti ti-file-export" aria-hidden="true"></i></button>
+              <button id="draftBtn" class="mini-btn icon-only ai-action-btn" title="Katalogeintrag erstellen oder um fehlende Fakten und Belege ergänzen" aria-label="Katalogeintrag erstellen oder um fehlende Fakten und Belege ergänzen"><i class="ti ti-sparkles" aria-hidden="true"></i></button>
+              <button id="clearCatalogueBtn" class="mini-btn icon-only danger-mini" title="Gesamten Katalog dieser Kolonie leeren" aria-label="Gesamten Katalog dieser Kolonie leeren"><i class="ti ti-playlist-x" aria-hidden="true"></i></button>
+              <input id="catalogueImportInput" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+            </div>
+          </div>
+          <div id="draftStatus" class="draft-status">Nach Auswahl eines Heiligtums erscheint hier ein Entwurf.</div>
+          <div id="draftFields" class="draft-fields"></div>
+        </section>
+      </div>
+
+      <footer class="footer-note"><span>✦</span><span>KI-Vorschläge bleiben Entwürfe, bis sie geprüft wurden. Jede Aussage muss auf einen Quellenauszug zurückführbar sein.</span></footer>
+    </main>
+  </div>
+
+  <dialog id="createColonyDialog" class="modal">
+    <form method="dialog" id="createColonyForm">
+      <div class="modal-heading">
+        <div><div class="section-kicker">ARBEITSBEREICH</div><h2 id="colonyDialogTitle">Neue Kolonie</h2></div>
+        <button type="button" class="close-btn" id="closeCreateColonyBtn" aria-label="Schließen"><i class="ti ti-x" aria-hidden="true"></i></button>
+      </div>
+      <label>Name der Kolonie <span class="required-marker" aria-hidden="true">*</span><input id="newColonyName" required aria-required="true" autofocus placeholder="z. B. Fabrateria Nova"></label>
+      <div class="form-grid">
+        <label>Region<input id="newColonyRegion" placeholder="z. B. Latium"></label>
+        <label>Gründung<input id="newColonyFoundation" placeholder="z. B. 124 v. Chr."></label>
+      </div>
+      <div class="form-grid">
+        <label>Aufgabe<input id="newColonyAbandonment" placeholder="z. B. 82 v. Chr."></label>
+        <label>Geolokalisierung<input id="newColonyGeolocation" placeholder="Ort oder Koordinaten"></label>
+      </div>
+      <section id="sanctuaryManager" class="sanctuary-manager" hidden>
+        <div class="sanctuary-manager-heading"><div><div class="section-kicker">HEILIGTÜMER</div><h3>Heiligtümer verwalten</h3></div></div>
+        <div id="sanctuaryManagerList" class="sanctuary-manager-list"></div>
+        <div class="sanctuary-add-row">
+          <label for="newSanctuaryName">Heiligtum hinzufügen<input id="newSanctuaryName" placeholder="Name des Heiligtums"></label>
+          <button type="button" class="ghost-btn" id="addSanctuaryBtn"><i class="ti ti-plus" aria-hidden="true"></i><span>Hinzufügen</span></button>
+        </div>
+      </section>
+      <div id="createColonyError" class="form-error" hidden></div>
+      <div class="modal-actions">
+        <button type="button" class="ghost-btn" id="cancelCreateColonyBtn">Abbrechen</button>
+        <button type="submit" class="primary-btn" id="createColonySubmit"><i class="ti ti-plus" aria-hidden="true"></i><span id="colonySubmitLabel">Kolonie anlegen</span></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="excerptDialog" class="modal">
+    <form method="dialog" id="excerptForm">
+      <div class="modal-heading">
+        <div><div class="section-kicker">BELEGEBENE</div><h2 id="excerptDialogTitle">Auszug hinzufügen</h2></div>
+        <button type="button" class="close-btn" id="closeExcerptBtn" aria-label="Schließen"><i class="ti ti-x" aria-hidden="true"></i></button>
+      </div>
+      <label>Was<textarea id="excerptWas" rows="5" required></textarea></label>
+      <label>Bemerkungen<textarea id="excerptRemarks" rows="3"></textarea></label>
+      <div class="form-grid">
+        <label>Literaturangabe<select id="excerptReference" required></select></label>
+        <label>Seite oder Seiten<input id="excerptPages" placeholder="z. B. 63-75" required></label>
+      </div>
+      <div id="excerptCategoryField" hidden><label>Klasse<select id="excerptCategory"></select></label></div>
+      <div class="modal-actions">
+        <button type="button" class="ghost-btn" id="cancelExcerptBtn">Abbrechen</button>
+        <button class="primary-btn" id="excerptSubmit" value="default">Auszug speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="referencesDialog" class="modal wide-modal">
+    <form method="dialog" id="referencesForm">
+      <div class="modal-heading">
+        <div><div class="section-kicker">BIBLIOGRAFIE</div><h2>Gemeinsame Literatur</h2></div>
+        <button class="close-btn" value="cancel" formnovalidate aria-label="Schließen"><i class="ti ti-x" aria-hidden="true"></i></button>
+      </div>
+      <p class="modal-intro">Literaturangaben werden gemeinsam verwendet. Eine Publikation kann daher Belege aus mehreren Kolonien unterstützen.</p>
+      <div id="referenceList" class="reference-list"></div>
+      <div class="reference-editor">
+        <h3 id="referenceEditorTitle">Literaturangabe hinzufügen</h3>
+        <input id="referenceId" type="hidden">
+        <div class="form-grid">
+          <label>Kurzbezeichnung<input id="referenceShort" placeholder="Fröhlich und Nicosia 2016" required></label>
+          <label>Vollständige Literaturangabe<input id="referenceCitation" placeholder="Vollständige bibliografische Angabe" required></label>
+        </div>
+        <label class="reference-abstract-label">Abstract (optional)<textarea id="referenceAbstract" rows="4" placeholder="Abstract der Publikation"></textarea></label>
+        <div class="modal-actions">
+          <button type="button" class="ghost-btn" id="newReferenceBtn">Neue Literaturangabe</button>
+          <button type="button" class="primary-btn" id="saveReferenceBtn">Literaturangabe speichern</button>
+        </div>
+      </div>
+      <div class="modal-actions"><button class="ghost-btn" value="cancel" formnovalidate>Schließen</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="pdfReferenceDialog" class="modal">
+    <form method="dialog" id="pdfReferenceForm">
+      <div class="modal-heading">
+        <div><div class="section-kicker">PDF-IMPORT</div><h2>Literaturangabe wählen</h2></div>
+        <button class="close-btn" value="cancel" aria-label="Schließen"><i class="ti ti-x" aria-hidden="true"></i></button>
+      </div>
+      <p class="modal-intro">Die ausgewählte Literaturangabe wird allen extrahierten Auszügen zugeordnet. Die Datei wird zur Auswertung an OpenAI übermittelt und muss kleiner als 50 MB sein.</p>
+      <p id="pdfImportFileName" class="pdf-import-file-name"></p>
+      <div class="pdf-reference-row">
+        <label>Literaturangabe
+          <select id="pdfImportReference" required></select>
+        </label>
+        <button type="button" class="ghost-btn" id="pdfManageReferencesBtn" title="Literaturangabe hinzufügen oder bearbeiten">Literatur bearbeiten / hinzufügen</button>
+      </div>
+      <p id="pdfImportReferenceHint" class="modal-intro" hidden>Es gibt noch keine Literaturangaben. Legen Sie zuerst eine an.</p>
+      <p id="pdfImportError" class="form-error" hidden></p>
+      <label class="pdf-language-toggle"><input id="pdfKeepOriginalLanguage" type="checkbox" checked> <span>Originalsprache beibehalten</span></label>
+      <p class="modal-intro pdf-language-help">Wenn nicht ausgewählt, werden die Auszüge auf Deutsch ausgegeben. Bemerkungen und Seitenangaben bleiben auf Deutsch.</p>
+      <div class="modal-actions pdf-reference-actions">
+        <button type="button" class="ghost-btn" id="cancelPdfImportBtn">Abbrechen</button>
+        <button type="button" class="primary-btn" id="startPdfImportBtn">Auszüge extrahieren</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/app.js"></script>
+</body>
+</html>
