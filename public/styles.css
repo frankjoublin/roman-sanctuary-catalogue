@@ -15,6 +15,11 @@
 {
   box-sizing:border-box;
 }
+html,body
+{
+  height:100%;
+  overflow:hidden;
+}
 body
 {
   margin:0;
@@ -29,17 +34,30 @@ button
 }
 .app-shell
 {
-  min-height:100vh;
+  height:100vh;
+  height:100dvh;
+  min-height:0;
   display:flex;
+  overflow:hidden;
 }
 .sidebar
 {
   width:260px;
+  height:100%;
+  min-height:0;
   padding:28px 18px 22px;
   background:#fff;
   border-right:1px solid var(--line);
   display:flex;
   flex-direction:column;
+  overflow:hidden;
+}
+.colony-nav
+{
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
 }
 .brand
 {
@@ -289,8 +307,13 @@ button
 {
   width:calc(100% - 260px);
   max-width:1560px;
+  height:100%;
+  min-height:0;
   margin:0 auto;
   padding:31px 42px 27px;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
 }
 .topbar,.intro-row,.card-heading
 {
@@ -301,6 +324,11 @@ button
 .topbar
 {
   align-items:flex-start;
+  flex:0 0 auto;
+}
+.intro-row
+{
+  flex:0 0 auto;
 }
 .eyebrow
 {
@@ -408,8 +436,12 @@ button
 {
   display:grid;
   grid-template-columns:1.08fr .92fr;
+  grid-template-rows:minmax(0,1fr);
   gap:18px;
-  align-items:start;
+  align-items:stretch;
+  flex:1 1 auto;
+  min-height:0;
+  overflow:hidden;
 }
 .card
 {
@@ -492,7 +524,7 @@ button
 }
 .excerpts-card,.draft-card
 {
-  height:652px;
+  height:100%;
   min-height:0;
   display:flex;
   flex-direction:column;
@@ -1110,6 +1142,7 @@ button
   font-size:11px;
   margin-top:18px;
   padding:0 4px;
+  flex:0 0 auto;
 }
 .footer-note span:first-child
 {
@@ -1403,10 +1436,15 @@ button
   .workspace-grid
   {
     grid-template-columns:1fr 1fr;
+    grid-template-rows:repeat(2,minmax(0,1fr));
   }
   .draft-card
   {
     grid-column:1/-1;
+  }
+  .excerpts-card,.draft-card
+  {
+    height:100%;
   }
   .main
   {
@@ -1415,6 +1453,11 @@ button
 }
 @media (max-width:720px)
 {
+  html,body
+  {
+    height:auto;
+    overflow:auto;
+  }
   .sidebar
   {
     width:100%;
@@ -1422,10 +1465,15 @@ button
     border-right:0;
     border-bottom:1px solid var(--line);
     padding:18px;
+    height:auto;
+    overflow:visible;
   }
   .app-shell
   {
     display:block;
+    height:auto;
+    min-height:100vh;
+    overflow:visible;
   }
   .brand
   {
@@ -1444,7 +1492,11 @@ button
   .main
   {
     width:100%;
+    height:auto;
+    min-height:0;
     padding:20px 15px;
+    display:block;
+    overflow:visible;
   }
   .topbar h1
   {
@@ -1457,6 +1509,8 @@ button
   .workspace-grid
   {
     display:block;
+    min-height:0;
+    overflow:visible;
   }
   .card
   {

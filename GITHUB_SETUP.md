@@ -22,19 +22,19 @@ A private repository would hide the source, but the updater would also need a se
    git push -u origin main
    ```
 
-3. Release `v0.2.0` contains the initial update-aware app. Release `v0.2.1` was a version-only test. Release `v0.2.2` includes a faster installer and a more patient restart screen. Release `v0.2.3` fixes the server handoff during installation. Release `v0.2.4` is a version-only test of the repaired updater. Release `v0.2.5` displays the installed version in the app header.
+3. Release `v0.2.0` contains the initial update-aware app. Release `v0.2.1` was a version-only test. Release `v0.2.2` includes a faster installer and a more patient restart screen. Release `v0.2.3` fixes the server handoff during installation. Release `v0.2.4` is a version-only test of the repaired updater. Release `v0.2.5` displays the installed version in the app header. Release `v0.2.6` keeps the app shell, header and footer within the viewport on desktop.
 4. Install version 0.2.5 on Marion's computer once: stop her app, copy the contents of the release ZIP into the app folder, then start the app again. This one-time manual install is needed because earlier updater versions can close the app before the installer restarts it. The release ZIP has no `.env` or research data files, so her existing local data remains in place.
 
 ## Publishing later updates
 
 1. Make and save the software changes in this project.
-2. Increase the version in both `package.json` and `package-lock.json` (for example, from `0.2.5` to `0.2.6`).
+2. Increase the version in both `package.json` and `package-lock.json` (for example, from `0.2.6` to `0.2.7`).
 3. Commit and push the changes to `main`.
-4. Create and push a matching version tag, such as `v0.2.6`:
+4. Create and push a matching version tag, such as `v0.2.7`:
 
    ```powershell
-   git tag v0.2.6
-   git push origin v0.2.6
+   git tag v0.2.7
+   git push origin v0.2.7
    ```
 
 5. GitHub Actions automatically creates the release and attaches `sanctuary-catalogue-update.zip`. Wait for the **Package Marion's one-click update** workflow to finish. Marion's app will then show **Update verfügbar**; she presses it once to install and restart.
