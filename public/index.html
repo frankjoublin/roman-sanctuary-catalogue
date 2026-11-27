@@ -165,6 +165,12 @@
         <button class="close-btn" value="cancel" formnovalidate aria-label="Tutorial schließen"><i class="ti ti-x" aria-hidden="true"></i></button>
       </div>
       <p class="modal-intro">Hier finden Sie eine Einführung in die Kolonien, Belege und Katalogfunktionen. Die Gliederung links führt direkt zum jeweiligen Thema.</p>
+      <div class="tutorial-button-key" aria-label="Bedeutung der Schaltflächenfarben">
+        <span><span class="tutorial-button-sample is-ai"><i class="ti ti-sparkles" aria-hidden="true"></i></span> Blau: KI-Funktion</span>
+        <span><span class="tutorial-button-sample"><i class="ti ti-file-export" aria-hidden="true"></i></span> Weiß: normale Funktion</span>
+        <span><span class="tutorial-button-sample is-danger"><i class="ti ti-playlist-x" aria-hidden="true"></i></span> Rot: Löschen</span>
+        <span><span class="tutorial-button-sample is-update"><i class="ti ti-cloud-download" aria-hidden="true"></i></span> Update verfügbar</span>
+      </div>
       <div class="tutorial-layout">
         <nav class="tutorial-nav" aria-label="Tutorial-Inhalt">
           <a href="#tutorial-ablauf">Empfohlener Ablauf</a>
@@ -192,9 +198,9 @@
             <h3>Arbeitsbereich: Kolonien und Heiligtümer</h3>
             <p>Die linke Seitenleiste enthält Ihre Kolonien. Klicken Sie auf eine Kolonie, um ihre Belege und den zugehörigen Katalog zu laden. Über den Pfeil an der Kolonie können Sie die Einträge für die Kolonie und die einzelnen Heiligtümer öffnen. Die Zahlen zeigen, wie viele Auszüge jeweils vorhanden sind.</p>
             <ul>
-              <li><strong>Plus:</strong> legt eine Kolonie mit Name sowie optionalen Angaben zu Region, Gründung, Aufgabe und Geolokalisierung an.</li>
-              <li><strong>Bleistift:</strong> bearbeitet die Kolonieangaben und verwaltet die Namen der Heiligtümer. Neue Heiligtümer können hinzugefügt, umbenannt oder entfernt werden.</li>
-              <li><strong>Rotes X:</strong> entfernt eine Kolonie. Das ist eine Löschaktion für den gesamten Eintrag dieser Kolonie.</li>
+              <li><span class="tutorial-action"><span class="tutorial-button-sample is-colony-add"><i class="ti ti-plus" aria-hidden="true"></i></span><strong>Kolonie hinzufügen</strong></span>: legt eine Kolonie mit Name sowie optionalen Angaben zu Region, Gründung, Aufgabe und Geolokalisierung an.</li>
+              <li><span class="tutorial-action"><span class="tutorial-button-sample is-transparent"><i class="ti ti-pencil" aria-hidden="true"></i></span><strong>Metadaten bearbeiten</strong></span>: bearbeitet die Kolonieangaben und verwaltet die Namen der Heiligtümer. Neue Heiligtümer können hinzugefügt, umbenannt oder entfernt werden.</li>
+              <li><span class="tutorial-action"><span class="tutorial-button-sample is-danger"><i class="ti ti-x" aria-hidden="true"></i></span><strong>Kolonie löschen</strong></span>: entfernt eine Kolonie samt ihren Auszügen und ihrem Katalog.</li>
             </ul>
             <p>Wenn ein Heiligtum entfernt wird, werden seine Auszüge wieder als nicht klassifiziert behandelt. So gehen sie nicht aus der Belegsammlung verloren.</p>
           </section>
@@ -203,38 +209,38 @@
             <h3>Belegene: Auszüge sammeln und verwalten</h3>
             <p>In diesem Bereich steht die Belegsammlung für die links ausgewählte Kolonie oder das ausgewählte Heiligtum. Jeder Auszug kann den Originaltext, Bemerkungen, Literatur, Seiten, eine Klasse und eine Auswahl für die Katalogerstellung enthalten.</p>
             <ul>
-              <li><strong>Datei importieren:</strong> liest eine Word-Datei mit Kolonietitel, einem oder mehreren Literaturblöcken, optionalen Abstracts und Tabellen mit „Was“, „Bemerkungen“ und „Seiten“. JSON-Auszüge können ebenfalls importiert werden. Die Texte bleiben in ihrer Ausgangssprache.</li>
-              <li><strong>PDF:</strong> wählen Sie eine Literaturangabe und ob die Originalsprache erhalten bleiben soll. Die KI sucht relevante Angaben zu Kolonie und Heiligtümern und erstellt Auszüge mit Seiten und Bemerkungen.</li>
-              <li><strong>Kamera:</strong> wertet ein Bild aus und erstellt daraus relevante Auszüge. Auch hierfür wählen Sie zuerst die Literaturangabe.</li>
-              <li><strong>Export:</strong> erstellt eine Word-Datei mit allen Auszügen. Auszüge werden nach Literatur gruppiert; Abstracts werden zwischen Literaturangabe und Tabelle eingefügt.</li>
-              <li><strong>Weltkugel:</strong> recherchiert die Geolokalisierung der Kolonie, bevorzugt bei Vici.org, und fügt einen belegten Standortauszug sowie den Quellenhinweis hinzu.</li>
-              <li><strong>Plus:</strong> fügt einen Auszug von Hand hinzu. Geben Sie Text, optionale Bemerkungen, Literatur, Seiten und gegebenenfalls die Klasse an. Das Datum wird automatisch gesetzt.</li>
-              <li><strong>Aktualisieren:</strong> lässt die KI zunächst Heiligtümer in der Belegsammlung erkennen und ordnet danach noch nicht klassifizierte Auszüge der Kolonie oder einem Heiligtum zu. Importierte Auszüge bleiben bis zu diesem Schritt zunächst nicht klassifiziert.</li>
-              <li><strong>Alle auswählen / Auswahl aufheben:</strong> schaltet die Auswahl um, die für die Katalogerstellung verwendet wird.</li>
-              <li><strong>Auszüge leeren:</strong> löscht die aktuell angezeigte Belegauswahl nach einer Bestätigung.</li>
+              <li><span class="tutorial-action"><span class="tutorial-button-sample is-ai"><i class="ti ti-file-import" aria-hidden="true"></i></span><strong>Word-/JSON-Import</strong></span>: liest eine Word-Datei mit Kolonietitel, einem oder mehreren Literaturblöcken, optionalen Abstracts und Tabellen mit „Was“, „Bemerkungen“ und „Seiten“. JSON-Auszüge können ebenfalls importiert werden. Die Texte bleiben in ihrer Ausgangssprache.</li>
+              <li><span class="tutorial-action"><span class="tutorial-button-sample is-ai"><i class="ti ti-file-type-pdf" aria-hidden="true"></i></span><strong>PDF-Import</strong></span>: wählen Sie eine Literaturangabe und ob die Originalsprache erhalten bleiben soll. Die KI sucht relevante Angaben zu Kolonie und Heiligtümern und erstellt Auszüge mit Seiten und Bemerkungen.</li>
+              <li><span class="tutorial-action"><span class="tutorial-button-sample is-ai"><i class="ti ti-camera-up" aria-hidden="true"></i></span><strong>Bildimport</strong></span>: wertet ein Bild aus und erstellt daraus relevante Auszüge. Auch hierfür wählen Sie zuerst die Literaturangabe.</li>
+              <li><span class="tutorial-action"><span class="tutorial-button-sample"><i class="ti ti-file-export" aria-hidden="true"></i></span><strong>Auszüge exportieren</strong></span>: erstellt eine Word-Datei mit allen Auszügen. Auszüge werden nach Literatur gruppiert; Abstracts werden zwischen Literaturangabe und Tabelle eingefügt.</li>
+              <li><span class="tutorial-action"><span class="tutorial-button-sample is-ai"><i class="ti ti-world-search" aria-hidden="true"></i></span><strong>Standort suchen</strong></span>: recherchiert die Geolokalisierung der Kolonie, bevorzugt bei Vici.org, und fügt einen belegten Standortauszug sowie den Quellenhinweis hinzu.</li>
+              <li><span class="tutorial-action"><span class="tutorial-button-sample"><i class="ti ti-plus" aria-hidden="true"></i></span><strong>Auszug hinzufügen</strong></span>: fügt einen Auszug von Hand hinzu. Geben Sie Text, optionale Bemerkungen, Literatur, Seiten und gegebenenfalls die Klasse an. Das Datum wird automatisch gesetzt.</li>
+              <li><span class="tutorial-action"><span class="tutorial-button-sample is-ai"><i class="ti ti-refresh" aria-hidden="true"></i></span><strong>Heiligtümer erkennen und Auszüge zuordnen</strong></span>: lässt die KI zunächst Heiligtümer in der Belegsammlung erkennen und ordnet danach noch nicht klassifizierte Auszüge der Kolonie oder einem Heiligtum zu. Importierte Auszüge bleiben bis zu diesem Schritt zunächst nicht klassifiziert.</li>
+              <li><span class="tutorial-action"><span class="tutorial-button-sample"><i class="ti ti-select-all" aria-hidden="true"></i></span><strong>Alle Auszüge auswählen</strong></span> und <span class="tutorial-action"><span class="tutorial-button-sample"><i class="ti ti-deselect" aria-hidden="true"></i></span><strong>Auswahl aufheben</strong></span>: schalten die Auswahl um, die für die Katalogerstellung verwendet wird.</li>
+              <li><span class="tutorial-action"><span class="tutorial-button-sample is-danger"><i class="ti ti-playlist-x" aria-hidden="true"></i></span><strong>Auszüge leeren</strong></span>: löscht die aktuell angezeigte Belegauswahl nach einer Bestätigung.</li>
             </ul>
-            <p>Auf jeder Auszugskarte sehen Sie die Kurzbezeichnung der Literatur und die Seiten. Mit dem Bleistift bearbeiten Sie Text, Bemerkungen, Literatur, Seiten oder Klasse; mit dem X löschen Sie nur diesen Auszug. Die Auswahl kann direkt auf der Karte geändert werden. Das Erstellungs- oder Importdatum ist schreibgeschützt.</p>
+            <p>Auf jeder Auszugskarte sehen Sie die Kurzbezeichnung der Literatur und die Seiten. Mit <span class="tutorial-action"><span class="tutorial-button-sample is-transparent"><i class="ti ti-pencil" aria-hidden="true"></i></span><strong>Bearbeiten</strong></span> ändern Sie Text, Bemerkungen, Literatur, Seiten oder Klasse; mit <span class="tutorial-action"><span class="tutorial-button-sample is-danger"><i class="ti ti-x" aria-hidden="true"></i></span><strong>Löschen</strong></span> entfernen Sie nur diesen Auszug. Die Auswahl kann direkt auf der Karte geändert werden. Das Erstellungs- oder Importdatum ist schreibgeschützt.</p>
           </section>
 
           <section class="tutorial-section" id="tutorial-literatur">
             <h3>Gemeinsame Literatur</h3>
-            <p>Die Schaltfläche <strong>Literatur</strong> öffnet den gemeinsamen Literaturbestand. Er gilt für alle Kolonien, sodass dieselbe Publikation nicht mehrfach angelegt werden muss.</p>
+            <p><span class="tutorial-action"><span class="tutorial-button-sample is-header"><i class="ti ti-books" aria-hidden="true"></i>Literatur</span></span> öffnet den gemeinsamen Literaturbestand. Er gilt für alle Kolonien, sodass dieselbe Publikation nicht mehrfach angelegt werden muss.</p>
             <ul>
               <li>Die <strong>Kurzbezeichnung</strong> erscheint auf den Auszugskarten und in den Fußnoten.</li>
               <li>Die <strong>vollständige Literaturangabe</strong> wird für Katalog und Export verwendet.</li>
               <li>Ein <strong>Abstract</strong> ist optional und wird beim Auszugsexport mit ausgegeben.</li>
             </ul>
-            <p>Sie können Angaben hinzufügen, bearbeiten oder löschen. Beim PDF- und Bildimport können Sie die Literatur direkt im Auswahlfenster ergänzen.</p>
+            <p>Sie können Angaben hinzufügen, bearbeiten oder löschen. Beim PDF- und Bildimport können Sie die Literatur direkt im Auswahlfenster ergänzen. <span class="tutorial-action"><span class="tutorial-button-sample is-header"><i class="ti ti-book-2" aria-hidden="true"></i>Tutorial</span></span> öffnet diese Anleitung.</p>
           </section>
 
           <section class="tutorial-section" id="tutorial-katalog">
             <h3>Arbeitsentwurf: Katalog erstellen und prüfen</h3>
             <p>Der Arbeitsentwurf zeigt den Katalog der ausgewählten Kolonie. Die Abschnittsüberschriften bilden die feste Struktur; darunter können Sie KI-Vorschläge und eigene Formulierungen bearbeiten.</p>
             <ul>
-              <li><strong>Word importieren:</strong> liest einen manuell erstellten Katalogeintrag ein und ordnet dessen Inhalte der vorhandenen Katalogstruktur zu. Die Überschriften der Vorlage bleiben erhalten.</li>
-              <li><strong>Word exportieren:</strong> gibt den Katalog als zusammenhängenden Text mit Fußnoten aus. Jede Fußnote nennt die Kurzbezeichnung der Literatur und die Seiten, zum Beispiel „Fröhlich 2014, 2–3“.</li>
-              <li><strong>KI-Entwurf:</strong> verwendet die ausgewählten passenden Auszüge. Ist der Katalog leer, wird ein Entwurf für die vorhandenen Heiligtümer erstellt. Gibt es bereits Inhalte, sucht die KI nach zusätzlichen belegten Fakten und fehlenden Verweisen und prüft vorhandene Aussagen auf Fehler.</li>
-              <li><strong>Rotes X beziehungsweise Leeren:</strong> entfernt Katalogsätze und Verweise, lässt aber alle Abschnittsüberschriften als leere Vorlage stehen. Die Auszüge bleiben erhalten.</li>
+              <li><span class="tutorial-action"><span class="tutorial-button-sample is-ai is-draft"><i class="ti ti-file-import" aria-hidden="true"></i></span><strong>Word-Katalog importieren</strong></span>: liest einen manuell erstellten Katalogeintrag ein und ordnet dessen Inhalte der vorhandenen Katalogstruktur zu. Die Überschriften der Vorlage bleiben erhalten.</li>
+              <li><span class="tutorial-action"><span class="tutorial-button-sample is-draft"><i class="ti ti-file-export" aria-hidden="true"></i></span><strong>Word-Katalog exportieren</strong></span>: gibt den Katalog als zusammenhängenden Text mit Fußnoten aus. Jede Fußnote nennt die Kurzbezeichnung der Literatur und die Seiten, zum Beispiel „Fröhlich 2014, 2–3“.</li>
+              <li><span class="tutorial-action"><span class="tutorial-button-sample is-ai is-draft"><i class="ti ti-sparkles" aria-hidden="true"></i></span><strong>Katalog erstellen oder ergänzen</strong></span>: verwendet die ausgewählten passenden Auszüge. Ist der Katalog leer, wird ein Entwurf für die vorhandenen Heiligtümer erstellt. Gibt es bereits Inhalte, sucht die KI nach zusätzlichen belegten Fakten und fehlenden Verweisen und prüft vorhandene Aussagen auf Fehler.</li>
+              <li><span class="tutorial-action"><span class="tutorial-button-sample is-danger"><i class="ti ti-playlist-x" aria-hidden="true"></i></span><strong>Katalog leeren</strong></span>: entfernt Katalogsätze und Verweise, lässt aber alle Abschnittsüberschriften als leere Vorlage stehen. Die Auszüge bleiben erhalten.</li>
             </ul>
             <p><strong>Änderungen prüfen:</strong> Neu vorgeschlagene Ergänzungen und beanstandete Inhalte werden rot markiert. Öffnen Sie per Rechtsklick auf die Markierung das Menü, um einen Vorschlag anzunehmen oder abzulehnen. Angenommener Text wird normal dargestellt; abgelehnter Text wird entfernt. Bei einer beanstandeten Aussage können Sie den Text behalten oder löschen und gegebenenfalls die vorgeschlagene Korrektur übernehmen.</p>
             <p><strong>Text bearbeiten:</strong> bearbeiten Sie Satzblöcke direkt. Per Rechtsklick auf eine Überschrift können Sie einen Satzblock darunter anlegen. Das Menü eines Satzes bietet Einfügen darüber oder darunter, Löschen, Beleg hinzufügen und „Mit Auszügen abgleichen“. Rechtsklick auf einen Beleg bietet Einfügen davor oder danach, Löschen und ebenfalls den Abgleich.</p>
@@ -243,8 +249,8 @@
 
           <section class="tutorial-section" id="tutorial-speichern">
             <h3>Speichern und Aktualisieren</h3>
-            <p>Mit <strong>Änderungen speichern</strong> speichern Sie Kolonieangaben, Literatur, Auszüge und Katalog in den lokalen JSON-Dateien im Ordner <code>prototype-data</code>. Import und Klassifizierung speichern ihre Änderungen zusätzlich automatisch. Katalogänderungen, die Sie im Entwurf vornehmen, sollten Sie über die Speichern-Schaltfläche übernehmen.</p>
-            <p>Die installierte Versionsnummer steht neben dem Untertitel. Wenn eine neuere Version verfügbar ist, erscheint oben die blaue Schaltfläche <strong>Update verfügbar</strong>. Klicken Sie darauf und warten Sie, bis die Anwendung neu gestartet wurde. Lokale Literatur, Auszüge und Katalogdaten bleiben dabei erhalten.</p>
+            <p><span class="tutorial-action"><span class="tutorial-button-sample is-header"><i class="ti ti-device-floppy" aria-hidden="true"></i>Änderungen speichern</span></span> speichert Kolonieangaben, Literatur, Auszüge und Katalog in den lokalen JSON-Dateien im Ordner <code>prototype-data</code>. Import und Klassifizierung speichern ihre Änderungen zusätzlich automatisch. Katalogänderungen, die Sie im Entwurf vornehmen, sollten Sie über diese Schaltfläche übernehmen.</p>
+            <p>Die installierte Versionsnummer steht neben dem Untertitel. Wenn eine neuere Version verfügbar ist, erscheint oben die blaue Schaltfläche <span class="tutorial-action"><span class="tutorial-button-sample is-update"><i class="ti ti-cloud-download" aria-hidden="true"></i>Update verfügbar</span></span>. Klicken Sie darauf und warten Sie, bis die Anwendung neu gestartet wurde. Lokale Literatur, Auszüge und Katalogdaten bleiben dabei erhalten.</p>
           </section>
 
           <section class="tutorial-section" id="tutorial-ki">
