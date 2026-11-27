@@ -1,6 +1,6 @@
 {
   "name": "roman-sanctuary-catalogue",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "private": true,
   "description": "Local prototype for source-linked Roman sanctuary catalogue drafting",
   "repository": {

@@ -2745,6 +2745,10 @@ $('excerptForm').addEventListener('submit', saveExcerpt);
 $('closeExcerptBtn').addEventListener('click', () => excerptDialog.close());
 $('cancelExcerptBtn').addEventListener('click', () => excerptDialog.close());
 $('referencesBtn').addEventListener('click', () => { $('referenceShort').removeAttribute('required'); $('referenceCitation').removeAttribute('required'); renderReferences(); editReference(); referencesDialog.showModal(); });
+$('tutorialBtn').addEventListener('click', () => $('tutorialDialog').showModal());
+$('tutorialDialog').addEventListener('click', (event) => {
+  if (event.target === $('tutorialDialog')) $('tutorialDialog').close();
+});
 $('newReferenceBtn').addEventListener('click', () => { editReference(); $('referenceShort').focus(); });
 $('saveReferenceBtn').addEventListener('click', saveReference);
 $('importInput').setAttribute('accept', '.docx,.json,application/json');

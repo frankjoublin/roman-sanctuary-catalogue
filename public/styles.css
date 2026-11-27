@@ -1170,6 +1170,115 @@ button
 {
   width:min(760px, calc(100% - 28px));
 }
+.tutorial-modal
+{
+  width:min(1020px, calc(100% - 28px));
+  height:min(860px, calc(100vh - 36px));
+  height:min(860px, calc(100dvh - 36px));
+  max-height:calc(100dvh - 36px);
+  overflow:hidden;
+}
+.tutorial-modal form
+{
+  height:100%;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+.tutorial-modal .modal-intro
+{
+  flex:0 0 auto;
+  margin-bottom:18px;
+}
+.tutorial-layout
+{
+  display:grid;
+  grid-template-columns:190px minmax(0,1fr);
+  gap:20px;
+  flex:1 1 auto;
+  min-height:0;
+}
+.tutorial-nav
+{
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  align-self:start;
+  padding-right:12px;
+  border-right:1px solid var(--line);
+}
+.tutorial-nav a
+{
+  padding:8px 10px;
+  border-radius:8px;
+  color:#69768a;
+  font-size:12px;
+  line-height:1.4;
+  text-decoration:none;
+}
+.tutorial-nav a:hover
+{
+  color:var(--blue-dark);
+  background:#f0f2ff;
+}
+.tutorial-content
+{
+  min-height:0;
+  padding:0 8px 8px 0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+}
+.tutorial-content h3
+{
+  margin:0 0 9px;
+  color:var(--ink);
+  font-size:16px;
+}
+.tutorial-content p,.tutorial-content li
+{
+  color:#69768a;
+  font-size:13px;
+  line-height:1.6;
+}
+.tutorial-content p
+{
+  margin:8px 0;
+}
+.tutorial-content ul,.tutorial-content ol
+{
+  margin:8px 0;
+  padding-left:21px;
+}
+.tutorial-content li+li
+{
+  margin-top:5px;
+}
+.tutorial-section+.tutorial-section
+{
+  margin-top:22px;
+  padding-top:18px;
+  border-top:1px solid var(--line);
+}
+.tutorial-callout
+{
+  padding:11px 13px;
+  border-left:3px solid var(--blue);
+  border-radius:5px;
+  background:#f4f6ff;
+}
+.tutorial-content code
+{
+  padding:2px 5px;
+  border-radius:4px;
+  background:#f1f3f8;
+  font-size:12px;
+}
+.tutorial-actions
+{
+  flex:0 0 auto;
+}
 .modal-heading
 {
   display:flex;
@@ -1537,6 +1646,39 @@ button
     flex:0 0 auto;
     max-height:none;
     overflow:visible;
+  }
+  .tutorial-modal
+  {
+    width:calc(100% - 20px);
+    height:calc(100dvh - 20px);
+    max-height:calc(100dvh - 20px);
+  }
+  .tutorial-modal form
+  {
+    padding:16px;
+  }
+  .tutorial-layout
+  {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto minmax(0,1fr);
+    gap:10px;
+  }
+  .tutorial-nav
+  {
+    max-height:105px;
+    flex-direction:row;
+    flex-wrap:wrap;
+    align-content:flex-start;
+    padding:0 0 8px;
+    overflow-y:auto;
+    border-right:0;
+    border-bottom:1px solid var(--line);
+  }
+  .tutorial-nav a
+  {
+    padding:6px 8px;
+    background:#f5f7fb;
+    font-size:11px;
   }
 }
 .reference-editor .form-grid

@@ -10,6 +10,6 @@ The OpenAI key belongs in a local `.env` file. Research material is stored local
 
 ## Software updates
 
-The app checks the configured public GitHub repository for a newer release. When one is ready, a blue **Update verfügbar** button appears in the app. Marion presses it once; the app installs the update and restarts while leaving `.env` and `prototype-data/` in place. The installed GitHub version appears in the header. Pushing a version tag such as `v0.2.6` automatically builds and publishes its update package.
+The app checks the configured public GitHub repository for a newer release. When one is ready, a blue **Update verfügbar** button appears in the app. Marion presses it once; the app installs the update and restarts while leaving `.env` and `prototype-data/` in place. The installed GitHub version appears in the header. Pushing a version tag such as `v0.2.7` automatically builds and publishes its update package.
 
 The first installation of this update-aware version must be copied onto Marion's computer once. After that, updates use the button. See [GITHUB_SETUP.md](GITHUB_SETUP.md) for the setup and release steps.
