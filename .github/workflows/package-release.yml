@@ -1,8 +1,9 @@
 name: Package Marion's one-click update
 
 on:
-  release:
-    types: [published]
+  push:
+    tags:
+      - 'v*'
 
 permissions:
   contents: write
@@ -13,8 +14,6 @@ jobs:
     steps:
       - name: Check out the released version
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.release.tag_name }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -27,7 +26,7 @@ jobs:
 
       - name: Confirm release tag matches app version
         env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_TAG: ${{ github.ref_name }}
         shell: pwsh
         run: |
           $version = (Get-Content package.json | ConvertFrom-Json).version
@@ -37,8 +36,10 @@ jobs:
         shell: pwsh
         run: ./scripts/package-release.ps1 -OutputPath "$env:RUNNER_TEMP\sanctuary-catalogue-update.zip"
 
-      - name: Attach update package to the release
+      - name: Create release with update package
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
-        run: gh release upload "${{ github.event.release.tag_name }}" "$env:RUNNER_TEMP\sanctuary-catalogue-update.zip" --clobber
+        run: |
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          gh release create "$env:GITHUB_REF_NAME" "$env:RUNNER_TEMP\sanctuary-catalogue-update.zip" --title "Version $version" --notes "Automated update package for the Roman Sanctuary Catalogue."
