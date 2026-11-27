@@ -22,8 +22,8 @@ A private repository would hide the source, but the updater would also need a se
    git push -u origin main
    ```
 
-3. The first release `v0.2.0` has already been published. GitHub Actions attached `sanctuary-catalogue-update.zip` to it.
-4. Install version 0.2.0 on Marion's computer once: stop her app, copy the contents of the release ZIP into the app folder, then start the app again. The release ZIP has no `.env` or research data files, so her existing local data remains in place.
+3. Release `v0.2.0` contains the initial update-aware app. The follow-up `v0.2.1` is a version-only release used to verify the update button; GitHub Actions attached an update ZIP to both.
+4. Install version 0.2.1 on Marion's computer once: stop her app, copy the contents of the release ZIP into the app folder, then start the app again. The release ZIP has no `.env` or research data files, so her existing local data remains in place.
 
 ## Publishing later updates
 
