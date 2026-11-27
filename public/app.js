@@ -2660,13 +2660,34 @@ $('updateBtn').addEventListener('click', async () => {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Die Aktualisierung konnte nicht gestartet werden.');
     label.textContent = 'Wird neu gestartet …';
-    window.setTimeout(() => window.location.reload(), 7000);
+    waitForUpdatedApplication(result.version, button, label);
   } catch (error) {
     window.alert(error.message);
     button.disabled = false;
     label.textContent = 'Update verfügbar';
   }
 });
+
+async function waitForUpdatedApplication(expectedVersion, button, label, attempt = 0) {
+  if (attempt >= 180) {
+    label.textContent = 'Neustart dauert länger – bitte später aktualisieren';
+    return;
+  }
+  try {
+    const response = await fetch('/api/update/check', { cache: 'no-store' });
+    if (response.ok) {
+      const state = await response.json();
+      if (state.currentVersion === expectedVersion) {
+        window.location.reload();
+        return;
+      }
+    }
+  } catch {
+    // The server is expected to be offline briefly while its files are replaced.
+  }
+  label.textContent = 'Wird neu gestartet …';
+  window.setTimeout(() => waitForUpdatedApplication(expectedVersion, button, label, attempt + 1), 2000);
+}
 $('newColonyBtn').addEventListener('click', openCreateColonyDialog);
 $('createColonyForm').addEventListener('submit', createColony);
 $('addSanctuaryBtn').addEventListener('click', addSanctuaryFromManager);

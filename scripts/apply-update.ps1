@@ -10,11 +10,11 @@ $WorkRoot = Join-Path $env:TEMP ('sanctuary-catalogue-install-' + [guid]::NewGui
 $ExtractRoot = Join-Path $WorkRoot 'package'
 $BackupRoot = Join-Path $WorkRoot 'backup'
 $LogPath = Join-Path $env:TEMP 'sanctuary-catalogue-update.log'
-$AllowedDirectories = @('public', 'scripts', 'node_modules')
+$AllowedDirectories = @('public', 'scripts')
 $AllowedFiles = @('server.js', 'package.json', 'package-lock.json', 'start-server.cmd', 'stop-server.cmd', 'README.md', '.env.example')
 
 function Write-UpdateLog([string]$Message) {
-  Add-Content -LiteralPath $LogPath -Value ("{0:u} {1}" -f (Get-Date), $Message)
+  try { Add-Content -LiteralPath $LogPath -Value ("{0:u} {1}" -f (Get-Date), $Message) } catch {}
 }
 
 function Start-Application {
@@ -22,11 +22,11 @@ function Start-Application {
   Start-Process -FilePath $nodeCommand.Source -ArgumentList @('--use-system-ca', 'server.js') -WorkingDirectory $AppRoot -WindowStyle Hidden -PassThru
 }
 
-New-Item -ItemType Directory -Path $WorkRoot -Force | Out-Null
-New-Item -ItemType Directory -Path $ExtractRoot -Force | Out-Null
-New-Item -ItemType Directory -Path $BackupRoot -Force | Out-Null
-
+Write-UpdateLog ("Updater started for $AppRoot")
 try {
+  New-Item -ItemType Directory -Path $WorkRoot -Force | Out-Null
+  New-Item -ItemType Directory -Path $ExtractRoot -Force | Out-Null
+  New-Item -ItemType Directory -Path $BackupRoot -Force | Out-Null
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $zip = [System.IO.Compression.ZipFile]::OpenRead($ArchivePath)
   try {
@@ -46,6 +46,7 @@ try {
   }
 
   Expand-Archive -LiteralPath $ArchivePath -DestinationPath $ExtractRoot -Force
+  Write-UpdateLog 'Update package extracted.'
   foreach ($required in @('server.js', 'package.json', 'public/index.html', 'scripts/apply-update.ps1')) {
     if (-not (Test-Path -LiteralPath (Join-Path $ExtractRoot $required) -PathType Leaf)) {
       throw "The update package is missing a required file: $required"
@@ -59,6 +60,7 @@ try {
   if (Get-Process -Id $CurrentProcessId -ErrorAction SilentlyContinue) {
     throw 'The running application did not close in time.'
   }
+  Write-UpdateLog 'The old server process has closed.'
 
   $namesToCopy = @($AllowedDirectories + $AllowedFiles)
   foreach ($name in $namesToCopy) {
@@ -81,6 +83,7 @@ try {
       New-Item -ItemType Directory -Path $destinationFolder -Force | Out-Null
       Copy-Item -LiteralPath $_.FullName -Destination $destination -Force
     }
+    Write-UpdateLog 'Application files copied; starting the updated server.'
     $newAppProcess = Start-Application
     Start-Sleep -Seconds 3
     $port = 4317

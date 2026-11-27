@@ -22,19 +22,19 @@ A private repository would hide the source, but the updater would also need a se
    git push -u origin main
    ```
 
-3. Release `v0.2.0` contains the initial update-aware app. The follow-up `v0.2.1` is a version-only release used to verify the update button; GitHub Actions attached an update ZIP to both.
-4. Install version 0.2.1 on Marion's computer once: stop her app, copy the contents of the release ZIP into the app folder, then start the app again. The release ZIP has no `.env` or research data files, so her existing local data remains in place.
+3. Release `v0.2.0` contains the initial update-aware app. Release `v0.2.1` was a version-only test. Release `v0.2.2` includes a faster installer and a more patient restart screen.
+4. Install version 0.2.2 on Marion's computer once: stop her app, copy the contents of the release ZIP into the app folder, then start the app again. The release ZIP has no `.env` or research data files, so her existing local data remains in place.
 
 ## Publishing later updates
 
 1. Make and save the software changes in this project.
-2. Increase the version in both `package.json` and `package-lock.json` (for example, from `0.2.1` to `0.2.2`).
+2. Increase the version in both `package.json` and `package-lock.json` (for example, from `0.2.2` to `0.2.3`).
 3. Commit and push the changes to `main`.
-4. Create and push a matching version tag, such as `v0.2.2`:
+4. Create and push a matching version tag, such as `v0.2.3`:
 
    ```powershell
-   git tag v0.2.2
-   git push origin v0.2.2
+   git tag v0.2.3
+   git push origin v0.2.3
    ```
 
 5. GitHub Actions automatically creates the release and attaches `sanctuary-catalogue-update.zip`. Wait for the **Package Marion's one-click update** workflow to finish. Marion's app will then show **Update verfügbar**; she presses it once to install and restart.

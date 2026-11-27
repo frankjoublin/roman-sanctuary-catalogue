@@ -1542,11 +1542,19 @@ const server = http.createServer(async (req, res) => {
     }
     const requestPath = req.url === '/' ? '/index.html' : req.url.split('?')[0];
     const vendorPrefix = '/vendor/tabler-icons/';
-    const staticDir = requestPath.startsWith(vendorPrefix)
+    const isVendorAsset = requestPath.startsWith(vendorPrefix);
+    const relativePath = isVendorAsset ? requestPath.slice(vendorPrefix.length) : requestPath.replace(/^\/+/, '');
+    const packagedVendorDir = path.join(publicDir, 'vendor', 'tabler-icons');
+    const packagedVendorFile = path.resolve(packagedVendorDir, relativePath);
+    const staticDir = isVendorAsset && !fs.existsSync(packagedVendorFile)
       ? path.join(root, 'node_modules', '@tabler', 'icons-webfont', 'dist')
-      : publicDir;
-    const relativePath = requestPath.startsWith(vendorPrefix) ? requestPath.slice(vendorPrefix.length) : requestPath.replace(/^\/+/, '');
-    const filePath = path.resolve(staticDir, relativePath);
+      : isVendorAsset
+        ? packagedVendorDir
+        : publicDir;
+    const staticRelativePath = isVendorAsset && staticDir === publicDir
+      ? path.join('vendor', 'tabler-icons', relativePath)
+      : relativePath;
+    const filePath = path.resolve(staticDir, staticRelativePath);
     if (!filePath.startsWith(`${staticDir}${path.sep}`)) return send(res, 403, { error: 'Forbidden' });
     if (!fs.existsSync(filePath)) return send(res, 404, { error: 'Not found' });
     return send(res, 200, fs.readFileSync(filePath), mime[path.extname(filePath)] || 'application/octet-stream');
