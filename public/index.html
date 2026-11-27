@@ -26,6 +26,11 @@
       <header class="topbar">
         <div><div class="eyebrow">RÖMISCHE HEILIGTÜMER</div><h1 id="pageTitle">Katalogarbeitsbereich</h1></div>
         <div class="top-actions">
+          <div class="work-session-control">
+            <button class="session-start-btn" id="workSessionBtn" type="button"><i class="ti ti-player-play" aria-hidden="true"></i><span>Arbeit erfassen</span></button>
+            <span id="workSessionTimer" class="work-session-timer" hidden></span>
+          </div>
+          <button class="ghost-btn icon-text-btn" id="usageExportBtn" type="button" title="Lokale Nutzungsdaten exportieren"><i class="ti ti-download" aria-hidden="true"></i><span>Protokoll</span></button>
           <button class="ghost-btn icon-text-btn" id="referencesBtn" title="Gemeinsame Literatur verwalten"><i class="ti ti-books" aria-hidden="true"></i><span>Literatur</span></button>
           <button class="ghost-btn icon-text-btn" id="tutorialBtn" title="Erklärungen zu den Werkzeugen und Funktionen öffnen"><i class="ti ti-book-2" aria-hidden="true"></i><span>Tutorial</span></button>
           <button class="ghost-btn icon-text-btn" id="saveBtn"><i class="ti ti-device-floppy" aria-hidden="true"></i><span id="saveLabel">Änderungen speichern</span></button>
@@ -36,7 +41,7 @@
 
       <section class="intro-row">
         <div><p id="pageSubtitle">Quellenbezogene Katalogeinträge mit vorsichtiger KI-Unterstützung.</p></div>
-        <div class="version-pill" title="Installierte App-Version"><i class="ti ti-brand-github" aria-hidden="true"></i><span id="appVersionLabel">Version wird geladen</span></div>
+        <button class="version-pill" id="versionCheckBtn" type="button" title="Klicken, um nach einer neuen Version zu suchen" aria-label="Nach einer neuen Version suchen"><i class="ti ti-brand-github" aria-hidden="true"></i><span id="appVersionLabel">Version wird geladen</span></button>
       </section>
 
       <div class="workspace-grid">
@@ -179,6 +184,7 @@
           <a href="#tutorial-literatur">Gemeinsame Literatur</a>
           <a href="#tutorial-katalog">Arbeitsentwurf und Katalog</a>
           <a href="#tutorial-speichern">Speichern und Aktualisieren</a>
+          <a href="#tutorial-nutzungsmessung">Arbeitsmessung und Protokoll</a>
           <a href="#tutorial-ki">KI und Quellenprüfung</a>
         </nav>
         <div class="tutorial-content">
@@ -220,6 +226,7 @@
               <li><span class="tutorial-action"><span class="tutorial-button-sample is-danger"><i class="ti ti-playlist-x" aria-hidden="true"></i></span><strong>Auszüge leeren</strong></span>: löscht die aktuell angezeigte Belegauswahl nach einer Bestätigung.</li>
             </ul>
             <p>Auf jeder Auszugskarte sehen Sie die Kurzbezeichnung der Literatur und die Seiten. Mit <span class="tutorial-action"><span class="tutorial-button-sample is-transparent"><i class="ti ti-pencil" aria-hidden="true"></i></span><strong>Bearbeiten</strong></span> ändern Sie Text, Bemerkungen, Literatur, Seiten oder Klasse; mit <span class="tutorial-action"><span class="tutorial-button-sample is-danger"><i class="ti ti-x" aria-hidden="true"></i></span><strong>Löschen</strong></span> entfernen Sie nur diesen Auszug. Die Auswahl kann direkt auf der Karte geändert werden. Das Erstellungs- oder Importdatum ist schreibgeschützt.</p>
+            <p><span class="tutorial-action"><span class="tutorial-button-sample is-transparent"><i class="ti ti-check" aria-hidden="true"></i></span><strong>Auszug menschlich geprüft</strong></span>: der Haken auf der Auszugskarte markiert, dass Sie den aktuellen Auszugstext selbst geprüft haben. Ein grüner Haken zeigt die gespeicherte Prüfmarkierung. Klicken Sie erneut, um sie zurückzunehmen. Ändern Sie den Text oder die Bemerkungen, wird die Markierung ungültig; die Prüfung wird automatisch gespeichert. Der Haken bestätigt Ihre Prüfung, aber keine automatische oder unabhängige Garantie der sachlichen Richtigkeit.</p>
           </section>
 
           <section class="tutorial-section" id="tutorial-literatur">
@@ -244,6 +251,7 @@
             </ul>
             <p><strong>Änderungen prüfen:</strong> Neu vorgeschlagene Ergänzungen und beanstandete Inhalte werden rot markiert. Öffnen Sie per Rechtsklick auf die Markierung das Menü, um einen Vorschlag anzunehmen oder abzulehnen. Angenommener Text wird normal dargestellt; abgelehnter Text wird entfernt. Bei einer beanstandeten Aussage können Sie den Text behalten oder löschen und gegebenenfalls die vorgeschlagene Korrektur übernehmen.</p>
             <p><strong>Text bearbeiten:</strong> bearbeiten Sie Satzblöcke direkt. Per Rechtsklick auf eine Überschrift können Sie einen Satzblock darunter anlegen. Das Menü eines Satzes bietet Einfügen darüber oder darunter, Löschen, Beleg hinzufügen und „Mit Auszügen abgleichen“. Rechtsklick auf einen Beleg bietet Einfügen davor oder danach, Löschen und ebenfalls den Abgleich.</p>
+            <p><strong>Menschlich geprüft:</strong> Öffnen Sie per Rechtsklick auf einen Satzblock das Menü und wählen Sie <strong>Als geprüft markieren</strong>, nachdem Sie den aktuellen Wortlaut selbst geprüft haben. Ein grüner Hinweis bestätigt die Markierung. Nach einer Textänderung muss der Satz erneut geprüft werden. Speichern Sie die Katalogänderung über <strong>Änderungen speichern</strong>. Die Markierung dokumentiert Ihre Prüfung und ist keine automatische Bestätigung der sachlichen Richtigkeit.</p>
             <p>Belegnummern in eckigen Klammern sind anklickbar: Der zugehörige Auszug wird in <strong>Belegene</strong> angezeigt und rot hervorgehoben. „Mit Auszügen abgleichen“ prüft bei einem Satz, ob dessen Aussagen durch Belege gestützt werden und ob es Widersprüche gibt. Bei einem Beleg prüft die KI, ob er die zugehörige Aussage tatsächlich stützt.</p>
           </section>
 
@@ -251,6 +259,14 @@
             <h3>Speichern und Aktualisieren</h3>
             <p><span class="tutorial-action"><span class="tutorial-button-sample is-header"><i class="ti ti-device-floppy" aria-hidden="true"></i>Änderungen speichern</span></span> speichert Kolonieangaben, Literatur, Auszüge und Katalog in den lokalen JSON-Dateien im Ordner <code>prototype-data</code>. Import und Klassifizierung speichern ihre Änderungen zusätzlich automatisch. Katalogänderungen, die Sie im Entwurf vornehmen, sollten Sie über diese Schaltfläche übernehmen.</p>
             <p>Die installierte Versionsnummer steht neben dem Untertitel. Wenn eine neuere Version verfügbar ist, erscheint oben die blaue Schaltfläche <span class="tutorial-action"><span class="tutorial-button-sample is-update"><i class="ti ti-cloud-download" aria-hidden="true"></i>Update verfügbar</span></span>. Klicken Sie darauf und warten Sie, bis die Anwendung neu gestartet wurde. Lokale Literatur, Auszüge und Katalogdaten bleiben dabei erhalten.</p>
+          </section>
+
+          <section class="tutorial-section" id="tutorial-nutzungsmessung">
+            <h3>Arbeitsmessung und Protokoll</h3>
+            <p><span class="tutorial-action"><span class="tutorial-button-sample is-header"><i class="ti ti-player-play" aria-hidden="true"></i>Arbeit erfassen</span></span> startet eine Messsitzung. Wählen Sie zuerst den Arbeitsschwerpunkt und ob Sie mit KI oder manuell arbeiten. Während einer Sitzung werden die Bearbeitungswerkzeuge freigeschaltet. Bei zehn Minuten ohne Aktivität pausiert die Messung; nach einem Neustart der Seite wird eine laufende Sitzung ebenfalls pausiert und kann fortgesetzt werden. Mit dem roten Stoppknopf beenden Sie die Sitzung.</p>
+            <p>Erfasst werden Zeitpunkte, Dauer, Arbeitsschwerpunkt, KI-/Manuell-Modus und Ereignisse wie Auszugserstellung, Literatur- oder Kolonieänderungen, Kataloggenerierung, Bearbeitung und menschliche Prüfung. Auszugstexte, Prompts, vollständige Literaturangaben, Datei- und Bildinhalte sowie der API-Schlüssel werden nicht in das Protokoll geschrieben. Das Protokoll bleibt auf diesem Computer und wird nicht an GitHub übertragen.</p>
+            <p>Bei einer aktiven Arbeitszeit von mindestens einer Stunde erscheint beim Beenden eine kurze NASA-TLX-Einschätzung mit sechs Bewertungen. Über <span class="tutorial-action"><span class="tutorial-button-sample is-header"><i class="ti ti-download" aria-hidden="true"></i>Protokoll</span></span> können Sie die Ereignisse als JSONL oder CSV herunterladen oder das lokale Protokoll nach einer Bestätigung zurücksetzen. Während einer laufenden Arbeitssitzung ist das Zurücksetzen gesperrt.</p>
+            <p>Auszüge und Katalogabsätze speichern ihre Herkunft als KI, Mensch oder unbekannt sowie eine Bearbeitungshistorie mit Rolle, Zeit und Textrevision. Eine Prüfmarkierung gilt nur für die aktuelle Textfassung und wird nach einer Textänderung aufgehoben. Für KI-Texte wird zusätzlich berechnet, welcher Anteil des ursprünglichen Wortlauts erhalten blieb. Dieser Textähnlichkeitswert ist kein Maß für die sachliche Richtigkeit oder Qualität.</p>
           </section>
 
           <section class="tutorial-section" id="tutorial-ki">
@@ -285,6 +301,74 @@
       <div class="modal-actions pdf-reference-actions">
         <button type="button" class="ghost-btn" id="cancelPdfImportBtn">Abbrechen</button>
         <button type="button" class="primary-btn" id="startPdfImportBtn">Auszüge extrahieren</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="workSessionDialog" class="modal">
+    <form method="dialog" id="workSessionForm">
+      <div class="modal-heading">
+        <div><div class="section-kicker">FORSCHUNGSBEGLEITUNG</div><h2>Arbeitssitzung starten</h2></div>
+        <button class="close-btn" value="cancel" formnovalidate aria-label="Schließen"><i class="ti ti-x" aria-hidden="true"></i></button>
+      </div>
+      <p class="modal-intro">Die Messung läuft nur auf diesem Computer. Gespeichert werden Arbeitsereignisse und Zeiten, keine Auszugstexte, Literaturangaben oder Dateien.</p>
+      <label>Arbeitsschwerpunkt
+        <select id="workTaskType" required>
+          <option value="excerpt">Auszüge erstellen oder pflegen</option>
+          <option value="catalogue">Katalogeintrag erstellen oder bearbeiten</option>
+          <option value="classification">Auszüge klassifizieren</option>
+          <option value="literature">Literatur und Kolonien pflegen</option>
+          <option value="other">Sonstige Arbeit</option>
+        </select>
+      </label>
+      <label>Arbeitsweise
+        <select id="workSessionMode" required>
+          <option value="ai-assisted">Mit KI-Unterstützung</option>
+          <option value="manual">Manuell ohne KI-Unterstützung</option>
+        </select>
+      </label>
+      <p class="modal-intro">Nach zehn Minuten ohne Aktivität wird die Sitzung pausiert. Sie können sie später fortsetzen.</p>
+      <div class="modal-actions">
+        <button class="ghost-btn" value="cancel" formnovalidate>Abbrechen</button>
+        <button class="session-start-btn" id="confirmWorkSessionBtn" type="button"><i class="ti ti-player-play" aria-hidden="true"></i><span>Messung starten</span></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="workloadSurveyDialog" class="modal wide-modal">
+    <form method="dialog" id="workloadSurveyForm">
+      <div class="modal-heading">
+        <div><div class="section-kicker">ABSCHLUSS DER ARBEITSSITZUNG</div><h2>Kurze Einschätzung der Arbeitsbelastung</h2></div>
+      </div>
+      <p class="modal-intro">Bewerten Sie Anforderungen, Anstrengung und Frustration von 0 (sehr gering) bis 20 (sehr hoch). Bei der eigenen Leistung bedeutet 0 sehr gut und 20 sehr schlecht. Ihre Einschätzungen bleiben lokal.</p>
+      <div class="tlx-grid">
+        <label>Geistige Anforderungen <input type="range" min="0" max="20" value="10" data-tlx="mentalDemand"><output>10</output></label>
+        <label>Körperliche Anforderungen <input type="range" min="0" max="20" value="0" data-tlx="physicalDemand"><output>0</output></label>
+        <label>Zeitdruck <input type="range" min="0" max="20" value="10" data-tlx="temporalDemand"><output>10</output></label>
+        <label>Eigene Leistung (0 = sehr gut) <input type="range" min="0" max="20" value="10" data-tlx="performance"><output>10</output></label>
+        <label>Anstrengung <input type="range" min="0" max="20" value="10" data-tlx="effort"><output>10</output></label>
+        <label>Frustration <input type="range" min="0" max="20" value="0" data-tlx="frustration"><output>0</output></label>
+      </div>
+      <div class="modal-actions">
+        <button class="ghost-btn" id="skipWorkloadSurveyBtn" type="button">Überspringen</button>
+        <button class="primary-btn" id="saveWorkloadSurveyBtn" type="button">Bewertung speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="usageExportDialog" class="modal">
+    <form method="dialog">
+      <div class="modal-heading">
+        <div><div class="section-kicker">LOKALE FORSCHUNGSDATEN</div><h2>Nutzungsprotokoll exportieren</h2></div>
+        <button class="close-btn" value="cancel" aria-label="Schließen"><i class="ti ti-x" aria-hidden="true"></i></button>
+      </div>
+      <p class="modal-intro">Der Export enthält Sitzungszeiten, Arbeitsereignisse sowie Provenienz- und Prüfkennzahlen. Es werden keine Auszugstexte, Prompts, vollständigen Literaturangaben, Dateien oder API-Schlüssel exportiert. Die App übermittelt das Protokoll nicht an GitHub. „KI-Text beibehalten“ beschreibt nur Textähnlichkeit, keine inhaltliche Qualität.</p>
+      <p id="usageExportSummary" class="draft-status"></p>
+      <div class="modal-actions">
+        <button class="ghost-btn" value="cancel">Abbrechen</button>
+        <button class="ghost-btn danger-mini" id="resetUsageLogBtn" type="button" title="Alle lokal gespeicherten Nutzungsereignisse löschen"><i class="ti ti-trash" aria-hidden="true"></i><span>Protokoll zurücksetzen</span></button>
+        <button class="ghost-btn" id="downloadUsageJsonlBtn" type="button">JSONL herunterladen</button>
+        <button class="primary-btn" id="downloadUsageCsvBtn" type="button">CSV herunterladen</button>
       </div>
     </form>
   </dialog>

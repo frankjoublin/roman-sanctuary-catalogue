@@ -38,6 +38,70 @@ function ensureLocalDataFiles() {
   if (!fs.existsSync(catalogueFile)) fs.writeFileSync(catalogueFile, `${JSON.stringify(emptyCatalogue(), null, 2)}\n`, 'utf8');
 }
 
+const usageLogPath = path.join(dataDir, 'usage-events.jsonl');
+const usageEventFields = [
+  'eventId', 'schemaVersion', 'timestamp', 'sessionId', 'taskId', 'eventType', 'actor',
+  'sourceMode', 'appVersion', 'colonyId', 'entityType', 'entityId', 'operation',
+  'durationMs', 'activeDurationMs', 'count', 'retainedPct', 'validationStatus',
+  'workType', 'sessionMode', 'idlePause', 'outcome', 'errorCategory', 'mentalDemand',
+  'physicalDemand', 'temporalDemand', 'performance', 'effort', 'frustration'
+];
+const usageEventTypes = new Set([
+  'session_start', 'session_pause', 'session_resume', 'session_end', 'session_interrupted', 'workload_survey',
+  'excerpt_create', 'excerpt_import', 'excerpt_edit', 'excerpt_delete', 'excerpt_classify', 'excerpt_validate', 'excerpt_selection',
+  'catalogue_generate', 'catalogue_augment', 'catalogue_import', 'catalogue_export', 'catalogue_clear',
+  'paragraph_create', 'paragraph_edit', 'paragraph_delete', 'paragraph_validate', 'reference_add', 'reference_edit',
+  'colony_create', 'colony_edit', 'colony_delete', 'sanctuary_create', 'sanctuary_edit', 'sanctuary_delete',
+  'literature_create', 'literature_edit', 'literature_delete', 'excerpts_export', 'manual_save', 'operation_error'
+]);
+const usageWorkTypes = new Set(['excerpt', 'catalogue', 'classification', 'literature', 'other', 'unknown']);
+const usageEntityTypes = new Set(['excerpt', 'catalogue', 'paragraph', 'reference_link', 'colony', 'sanctuary', 'literature', 'site', 'site_data']);
+
+function sanitizeUsageEvent(input) {
+  if (!input || typeof input !== 'object' || !usageEventTypes.has(String(input.eventType || ''))) return null;
+  const event = {};
+  for (const field of usageEventFields) {
+    const value = input[field];
+    if (value === undefined || value === null) continue;
+    if (['durationMs', 'activeDurationMs', 'count', 'retainedPct', 'mentalDemand', 'physicalDemand', 'temporalDemand', 'performance', 'effort', 'frustration'].includes(field)) {
+      const number = Number(value);
+      if (Number.isFinite(number)) event[field] = Math.max(0, Math.min(['retainedPct', 'mentalDemand', 'physicalDemand', 'temporalDemand', 'performance', 'effort', 'frustration'].includes(field) ? (field === 'retainedPct' ? 100 : 20) : 2_147_483_647, number));
+    } else if (['idlePause'].includes(field)) {
+      event[field] = value === true;
+    } else if (typeof value === 'string') {
+      if (['eventId', 'sessionId', 'taskId', 'colonyId', 'entityId'].includes(field)) {
+        if (/^[A-Za-z0-9:_-]{1,160}$/.test(value)) event[field] = value;
+      } else if (field === 'entityType') {
+        if (usageEntityTypes.has(value)) event[field] = value;
+      } else if (field === 'workType') {
+        if (usageWorkTypes.has(value)) event[field] = value;
+      } else if (field === 'sessionMode') {
+        if (['ai-assisted', 'manual', 'unknown'].includes(value)) event[field] = value;
+      } else if (['eventType', 'operation', 'outcome', 'errorCategory', 'validationStatus', 'appVersion'].includes(field)) {
+        if (/^[A-Za-z0-9._-]{1,160}$/.test(value)) event[field] = value;
+      }
+    }
+  }
+  event.schemaVersion = 1;
+  event.timestamp = Number.isFinite(Date.parse(event.timestamp)) ? new Date(event.timestamp).toISOString() : new Date().toISOString();
+  event.eventId = /^[A-Za-z0-9_-]{8,100}$/.test(event.eventId || '') ? event.eventId : crypto.randomUUID();
+  event.actor = ['human', 'ai', 'system'].includes(event.actor) ? event.actor : 'human';
+  event.sourceMode = ['ai-assisted', 'manual', 'unknown'].includes(event.sourceMode) ? event.sourceMode : 'unknown';
+  return event;
+}
+
+function readUsageEvents() {
+  if (!fs.existsSync(usageLogPath)) return [];
+  return fs.readFileSync(usageLogPath, 'utf8').split(/\r?\n/).filter(Boolean).flatMap((line) => {
+    try { const event = sanitizeUsageEvent(JSON.parse(line)); return event ? [event] : []; } catch { return []; }
+  });
+}
+
+function csvCell(value) {
+  const text = String(value ?? '');
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
 ensureLocalDataFiles();
 
 function githubRepository() {
@@ -545,13 +609,41 @@ ${JSON.stringify(excerpts)}`;
   }
 }
 
+function resolvePythonRunner() {
+  const candidates = [];
+  if (process.env.PYTHON_BIN?.trim()) candidates.push({ command: process.env.PYTHON_BIN.trim(), args: [] });
+  if (process.platform === 'win32') {
+    candidates.push({ command: 'python', args: [] }, { command: 'py', args: ['-3'] });
+  } else {
+    candidates.push({ command: 'python3', args: [] }, { command: 'python', args: [] });
+  }
+
+  const tried = new Set();
+  for (const candidate of candidates) {
+    const key = `${candidate.command}\0${candidate.args.join('\0')}`;
+    if (tried.has(key)) continue;
+    tried.add(key);
+    try {
+      execFileSync(candidate.command, [...candidate.args, '-c', 'import encodings'], { stdio: 'ignore', windowsHide: true });
+      return candidate;
+    } catch {
+      // Skip Python installations that are missing their standard library and try the next one.
+    }
+  }
+
+  throw new Error('Word-Dateien benötigen ein funktionsfähiges Python 3. Installieren Sie Python oder geben Sie den Pfad in .env mit PYTHON_BIN an.');
+}
+
+function runPythonScript(scriptName, args, options) {
+  const python = resolvePythonRunner();
+  return execFileSync(python.command, [...python.args, path.join(root, 'scripts', scriptName), ...args], options);
+}
+
 function importDocx(base64) {
   const tempPath = path.join(os.tmpdir(), `sanctuary-import-${crypto.randomUUID()}.docx`);
   fs.writeFileSync(tempPath, Buffer.from(base64, 'base64'));
-  const bundledPython = 'C:\\Users\\frank\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe';
-  const python = process.env.PYTHON_BIN || (fs.existsSync(bundledPython) ? bundledPython : 'python');
   let output;
-  try { output = execFileSync(python, [path.join(root, 'scripts', 'import_docx.py'), tempPath], { encoding: 'utf8' }); }
+  try { output = runPythonScript('import_docx.py', [tempPath], { encoding: 'utf8', windowsHide: true }); }
   catch (error) { try { fs.unlinkSync(tempPath); } catch {} throw new Error(error.stderr || error.message || 'DOCX-Import fehlgeschlagen.'); }
   try { fs.unlinkSync(tempPath); } catch {}
   return JSON.parse(output);
@@ -560,10 +652,8 @@ function importDocx(base64) {
 function importCatalogueDocx(base64) {
   const tempPath = path.join(os.tmpdir(), `catalogue-import-${crypto.randomUUID()}.docx`);
   fs.writeFileSync(tempPath, Buffer.from(base64, 'base64'));
-  const bundledPython = 'C:\\Users\\frank\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe';
-  const python = process.env.PYTHON_BIN || (fs.existsSync(bundledPython) ? bundledPython : 'python');
   try {
-    const output = execFileSync(python, [path.join(root, 'scripts', 'import_catalogue_docx.py'), tempPath], {
+    const output = runPythonScript('import_catalogue_docx.py', [tempPath], {
       encoding: 'utf8', windowsHide: true, maxBuffer: 20 * 1024 * 1024
     });
     return JSON.parse(output);
@@ -952,11 +1042,9 @@ function exportDocx(colony, references = []) {
   const token = crypto.randomUUID();
   const inputPath = path.join(os.tmpdir(), `sanctuary-export-${token}.json`);
   const outputPath = path.join(os.tmpdir(), `sanctuary-export-${token}.docx`);
-  const bundledPython = 'C:\\Users\\frank\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe';
-  const python = process.env.PYTHON_BIN || (fs.existsSync(bundledPython) ? bundledPython : 'python');
   try {
     fs.writeFileSync(inputPath, JSON.stringify({ colony, references }), 'utf8');
-    execFileSync(python, [path.join(root, 'scripts', 'export_docx.py'), inputPath, outputPath], {
+    runPythonScript('export_docx.py', [inputPath, outputPath], {
       encoding: 'utf8',
       windowsHide: true,
       maxBuffer: 10 * 1024 * 1024
@@ -976,11 +1064,9 @@ function exportCatalogueDocx(colony, entries, excerpts, references) {
   const token = crypto.randomUUID();
   const inputPath = path.join(os.tmpdir(), `catalogue-export-${token}.json`);
   const outputPath = path.join(os.tmpdir(), `catalogue-export-${token}.docx`);
-  const bundledPython = 'C:\\Users\\frank\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe';
-  const python = process.env.PYTHON_BIN || (fs.existsSync(bundledPython) ? bundledPython : 'python');
   try {
     fs.writeFileSync(inputPath, JSON.stringify({ colony, entries, excerpts, references }), 'utf8');
-    execFileSync(python, [path.join(root, 'scripts', 'export_catalogue_docx.py'), inputPath, outputPath], {
+    runPythonScript('export_catalogue_docx.py', [inputPath, outputPath], {
       encoding: 'utf8', windowsHide: true, maxBuffer: 20 * 1024 * 1024
     });
     return fs.readFileSync(outputPath);
@@ -1024,13 +1110,53 @@ const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=u
 
 const server = http.createServer(async (req, res) => {
   try {
+    if (req.url === '/api/usage-events' && req.method === 'GET') {
+      const events = readUsageEvents();
+      return send(res, 200, { eventCount: events.length, sessionCount: new Set(events.map((event) => event.sessionId).filter(Boolean)).size });
+    }
+    if (req.url === '/api/usage-events' && req.method === 'POST') {
+      const input = await body(req);
+      const incoming = Array.isArray(input.events) ? input.events : [input.event || input];
+      if (incoming.length > 100) return send(res, 413, { error: 'Zu viele Ereignisse in einer Anfrage.' });
+      const events = incoming.map(sanitizeUsageEvent).filter(Boolean);
+      if (!events.length) return send(res, 400, { error: 'Kein gültiges Nutzungsergebnis.' });
+      fs.mkdirSync(dataDir, { recursive: true });
+      fs.appendFileSync(usageLogPath, `${events.map((event) => JSON.stringify(event)).join('\n')}\n`, 'utf8');
+      return send(res, 202, { saved: events.length });
+    }
+    if (req.url === '/api/usage-events' && req.method === 'DELETE') {
+      if (fs.existsSync(usageLogPath)) fs.writeFileSync(usageLogPath, '', 'utf8');
+      return send(res, 200, { reset: true });
+    }
+    if (req.url.startsWith('/api/usage-export') && req.method === 'GET') {
+      const format = new URL(req.url, 'http://127.0.0.1').searchParams.get('format') || 'jsonl';
+      const events = readUsageEvents();
+      if (format === 'csv') {
+        const fields = usageEventFields.filter((field) => field !== 'eventId');
+        const csv = [fields.join(','), ...events.map((event) => fields.map((field) => csvCell(event[field])).join(','))].join('\r\n');
+        res.writeHead(200, {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="roman-sanctuary-usage-events.csv"',
+          'Cache-Control': 'no-store'
+        });
+        return res.end(`\uFEFF${csv}\r\n`);
+      }
+      if (format !== 'jsonl') return send(res, 400, { error: 'Unbekanntes Exportformat.' });
+      res.writeHead(200, {
+        'Content-Type': 'application/x-ndjson; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="roman-sanctuary-usage-events.jsonl"',
+        'Cache-Control': 'no-store'
+      });
+      return res.end(events.map((event) => JSON.stringify(event)).join('\n') + (events.length ? '\n' : ''));
+    }
     if (req.url === '/api/version' && req.method === 'GET') {
       return send(res, 200, { version: currentVersion });
     }
-    if (req.url === '/api/update/check' && req.method === 'GET') {
+    if (req.url.split('?')[0] === '/api/update/check' && req.method === 'GET') {
       const repository = githubRepository();
       if (!repository) return send(res, 200, { configured: false, currentVersion, available: false });
-      const { release } = await latestGithubRelease();
+      const forceRefresh = new URL(req.url, 'http://localhost').searchParams.get('refresh') === '1';
+      const { release } = await latestGithubRelease(forceRefresh);
       const asset = (release?.assets || []).find((item) => item.name === 'sanctuary-catalogue-update.zip');
       const latestVersion = String(release?.tag_name || '').replace(/^v/i, '');
       return send(res, 200, {

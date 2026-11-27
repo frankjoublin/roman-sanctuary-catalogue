@@ -21,6 +21,299 @@ let pendingSourceKind = 'pdf';
 let pendingSourceMime = 'application/pdf';
 let pdfImportInProgress = false;
 let openReferencesAfterPdfClose = false;
+let usageAppVersion = 'unbekannt';
+const sessionStorageKey = 'sanctuary-catalogue-work-session-v1';
+let workSession = null;
+let pendingSurveySession = null;
+let hasUnsavedResearchChanges = false;
+let isStoppingWorkSession = false;
+let usageWriteQueue = Promise.resolve();
+
+try {
+  workSession = JSON.parse(localStorage.getItem(sessionStorageKey) || 'null');
+  if (workSession?.active) {
+    const pageWasClosedRecently = Date.now() - Number(workSession.lastLifecycleAt || 0) < 30_000;
+    workSession.paused = true;
+    workSession.pausedAt = Date.now();
+    workSession.lastActivityAt = Date.now();
+    localStorage.setItem(sessionStorageKey, JSON.stringify(workSession));
+    if (!pageWasClosedRecently) writeUsageEvent({ eventType: 'session_interrupted', actor: 'system', idlePause: false, outcome: 'page_reopened' }, workSession);
+  }
+} catch { workSession = null; }
+
+function writeUsageEvent(details, session = workSession) {
+  const event = {
+    schemaVersion: 1,
+    eventId: globalThis.crypto?.randomUUID?.() || `evt-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+    timestamp: new Date().toISOString(),
+    sessionId: session?.sessionId || null,
+    taskId: session?.taskId || null,
+    actor: 'human',
+    sourceMode: session?.mode || 'unknown',
+    workType: session?.workType || 'unknown',
+    sessionMode: session?.mode || 'unknown',
+    appVersion: usageAppVersion,
+    colonyId: session?.colonyId || selectedColony?.id || null,
+    ...details
+  };
+  usageWriteQueue = usageWriteQueue.then(() => fetch('/api/usage-events', {
+    method: 'POST',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ event })
+  })).catch(() => {});
+}
+
+function logUsage(eventType, details = {}) {
+  if (!workSession?.active) return;
+  writeUsageEvent({ eventType, ...details, colonyId: details.colonyId || selectedColony?.id || workSession.colonyId || null });
+}
+
+function currentSessionActiveMs(now = Date.now(), session = workSession) {
+  if (!session?.startedAt) return 0;
+  const start = Date.parse(session.startedAt) || now;
+  const pausedTotal = Number(session.totalPausedMs) || 0;
+  const currentPause = session.paused && session.pausedAt ? Math.max(0, now - session.pausedAt) : 0;
+  return Math.max(0, now - start - pausedTotal - currentPause);
+}
+
+function saveWorkSession() {
+  if (workSession?.active) localStorage.setItem(sessionStorageKey, JSON.stringify(workSession));
+  else localStorage.removeItem(sessionStorageKey);
+  updateSessionUi();
+}
+
+function updateSessionUi() {
+  const button = $('workSessionBtn');
+  if (!button) return;
+  const active = Boolean(workSession?.active);
+  const paused = Boolean(workSession?.paused);
+  button.className = active ? (paused ? 'session-paused-btn' : 'session-stop-btn') : 'session-start-btn';
+  button.innerHTML = active
+    ? `<i class="ti ${paused ? 'ti-player-play' : 'ti-player-stop'}" aria-hidden="true"></i><span>${paused ? 'Arbeit fortsetzen' : 'Arbeit beenden'}</span>`
+    : '<i class="ti ti-player-play" aria-hidden="true"></i><span>Arbeit erfassen</span>';
+  $('workSessionTimer').hidden = !active;
+  if (active) $('workSessionTimer').textContent = `${paused ? 'Pausiert · ' : ''}${formatSessionDuration(currentSessionActiveMs())}`;
+  $('resetUsageLogBtn').disabled = active;
+  $('resetUsageLogBtn').title = active ? 'Beenden Sie zuerst die laufende Arbeitssitzung.' : 'Alle lokal gespeicherten Nutzungsereignisse löschen';
+  const locked = !active || paused;
+  const noColony = !selectedColony;
+  const manualSession = active && !paused && workSession.mode === 'manual';
+  const gated = '#saveBtn,#newColonyBtn,#addExcerptBtn,#searchLocationBtn,#selectAllExcerptsBtn,#deselectExcerptsBtn,#refreshExcerptsBtn,#clearExcerptsBtn,#importBtn,#importPdfBtn,#importImageBtn,#exportBtn,#draftBtn,#clearCatalogueBtn,#importCatalogueBtn,#exportCatalogueBtn,#createColonySubmit,#excerptSubmit,#saveReferenceBtn,#newReferenceBtn,#addSanctuaryBtn,[data-edit-colony],[data-delete-colony],[data-excerpt],[data-edit-excerpt],[data-delete-excerpt],[data-validate-excerpt],[data-menu-action],[data-edit-reference],[data-delete-reference]';
+  document.querySelectorAll(gated).forEach((element) => {
+    const isAiAction = element.matches('#searchLocationBtn,#refreshExcerptsBtn,#importPdfBtn,#importImageBtn,#importCatalogueBtn,#draftBtn,[data-menu-action="sentence-check-excerpts"],[data-menu-action="reference-check-excerpts"]');
+    const colonyRequired = !['newColonyBtn', 'createColonySubmit', 'saveReferenceBtn', 'newReferenceBtn'].includes(element.id);
+    element.disabled = locked || (colonyRequired && noColony) || (manualSession && isAiAction);
+  });
+  document.querySelectorAll('.catalogue-editable-text').forEach((element) => { element.contentEditable = locked ? 'false' : 'true'; });
+  document.querySelectorAll('#newColonyName,#newColonyRegion,#newColonyFoundation,#newColonyAbandonment,#newColonyGeolocation,#excerptWas,#excerptRemarks,#excerptPages,#excerptReference,#excerptCategory,#referenceShort,#referenceCitation,#referenceAbstract,#newSanctuaryName,[data-sanctuary-name]')
+    .forEach((element) => { element.disabled = locked; });
+}
+
+function formatSessionDuration(milliseconds) {
+  const seconds = Math.floor(milliseconds / 1000);
+  const hours = String(Math.floor(seconds / 3600)).padStart(2, '0');
+  const minutes = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
+  const remainder = String(seconds % 60).padStart(2, '0');
+  return `${hours}:${minutes}:${remainder}`;
+}
+
+function touchWorkSession() {
+  if (!workSession?.active || workSession.paused) return;
+  workSession.lastActivityAt = Date.now();
+  if (selectedColony?.id) workSession.colonyId = selectedColony.id;
+  localStorage.setItem(sessionStorageKey, JSON.stringify(workSession));
+}
+
+function startWorkSession() {
+  workSession = {
+    sessionId: globalThis.crypto?.randomUUID?.() || `session-${Date.now()}`,
+    taskId: globalThis.crypto?.randomUUID?.() || `task-${Date.now()}`,
+    colonyId: selectedColony?.id || null,
+    workType: $('workTaskType').value,
+    mode: $('workSessionMode').value,
+    active: true,
+    paused: false,
+    startedAt: new Date().toISOString(),
+    lastActivityAt: Date.now(),
+    totalPausedMs: 0
+  };
+  writeUsageEvent({ eventType: 'session_start', actor: 'human', outcome: 'started' }, workSession);
+  saveWorkSession();
+  $('workSessionDialog').close();
+}
+
+function pauseWorkSession(reason = 'manual') {
+  if (!workSession?.active || workSession.paused) return;
+  workSession.paused = true;
+  workSession.pausedAt = Date.now();
+  writeUsageEvent({ eventType: 'session_pause', actor: reason === 'inactivity' ? 'system' : 'human', idlePause: reason === 'inactivity', outcome: reason }, workSession);
+  saveWorkSession();
+  if (reason === 'inactivity') window.alert('Die Arbeitssitzung wurde nach zehn Minuten ohne Aktivität pausiert. Klicken Sie oben auf „Arbeit fortsetzen“, wenn Sie weiterarbeiten.');
+}
+
+function resumeWorkSession() {
+  if (!workSession?.active || !workSession.paused) return;
+  workSession.totalPausedMs = (Number(workSession.totalPausedMs) || 0) + Math.max(0, Date.now() - (workSession.pausedAt || Date.now()));
+  workSession.paused = false;
+  workSession.pausedAt = null;
+  workSession.lastActivityAt = Date.now();
+  writeUsageEvent({ eventType: 'session_resume', actor: 'human', outcome: 'resumed' }, workSession);
+  saveWorkSession();
+}
+
+async function endWorkSession() {
+  if (!workSession?.active || isStoppingWorkSession) return;
+  if (hasUnsavedResearchChanges || catalogueHasUnsavedEdits()) {
+    isStoppingWorkSession = true;
+    $('workSessionBtn').disabled = true;
+    $('draftStatus').className = 'draft-status loading';
+    $('draftStatus').textContent = 'Änderungen werden vor dem Beenden der Arbeitssitzung gespeichert…';
+    try {
+      await saveChanges();
+    } catch (error) {
+      $('draftStatus').className = 'draft-status error';
+      $('draftStatus').textContent = `Arbeitssitzung läuft weiter; Speichern vor dem Beenden fehlgeschlagen: ${error.message}`;
+      isStoppingWorkSession = false;
+      $('workSessionBtn').disabled = false;
+      return;
+    }
+    isStoppingWorkSession = false;
+    $('workSessionBtn').disabled = false;
+  }
+  if (!workSession?.active) return;
+  const ending = { ...workSession };
+  const durationMs = currentSessionActiveMs(Date.now(), ending);
+  ending.activeDurationMs = durationMs;
+  writeUsageEvent({ eventType: 'session_end', actor: 'human', activeDurationMs: durationMs, durationMs: Date.now() - Date.parse(ending.startedAt), outcome: 'stopped' }, ending);
+  pendingSurveySession = ending;
+  workSession = null;
+  saveWorkSession();
+  if (durationMs >= 60 * 60 * 1000) $('workloadSurveyDialog').showModal();
+}
+
+function catalogueHasUnsavedEdits() {
+  return Boolean(generatedCataloguePreviews.get(selectedColony?.id)?.hasUnsavedChanges);
+}
+
+function validateSurvey(skip = false) {
+  if (!pendingSurveySession) { $('workloadSurveyDialog').close(); return; }
+  const session = pendingSurveySession;
+  const dimensions = {};
+  if (!skip) document.querySelectorAll('[data-tlx]').forEach((input) => { dimensions[input.dataset.tlx] = Number(input.value); });
+  writeUsageEvent({
+    eventType: 'workload_survey', actor: 'human', sourceMode: session.mode,
+    workType: session.workType, sessionMode: session.mode, taskId: session.taskId,
+    sessionId: session.sessionId, activeDurationMs: Number(session.activeDurationMs) || currentSessionActiveMs(Date.now(), session),
+    outcome: skip ? 'skipped' : 'completed', ...dimensions
+  }, session);
+  pendingSurveySession = null;
+  $('workloadSurveyDialog').close();
+}
+
+function textFingerprint(text) {
+  let hash = 2166136261;
+  for (const char of String(text || '')) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  return (hash >>> 0).toString(16);
+}
+
+function retainedTextPercent(original, revised) {
+  const before = String(original || '').trim().split(/\s+/).filter(Boolean);
+  const after = String(revised || '').trim().split(/\s+/).filter(Boolean);
+  if (!before.length) return 100;
+  const b = before.slice(0, 600);
+  const a = after.slice(0, 600);
+  let previous = Array(a.length + 1).fill(0);
+  for (let row = 1; row <= b.length; row += 1) {
+    const current = [0];
+    for (let column = 1; column <= a.length; column += 1) {
+      current[column] = b[row - 1] === a[column - 1]
+        ? previous[column - 1] + 1
+        : Math.max(previous[column], current[column - 1]);
+    }
+    previous = current;
+  }
+  return Math.max(0, Math.min(100, Math.round(previous[a.length] / b.length * 100)));
+}
+
+function setContentProvenance(item, origin, text) {
+  const timestamp = new Date().toISOString();
+  item.provenance = {
+    origin,
+    createdBy: origin,
+    createdAt: timestamp,
+    lastEditedBy: origin,
+    lastEditedAt: timestamp,
+    revision: 1,
+    edits: [],
+    aiOriginalText: origin === 'ai' ? String(text || '') : null,
+    aiTextRetainedPct: origin === 'ai' ? 100 : null,
+    humanValidation: null
+  };
+  return item;
+}
+
+function markContentEdited(item, nextText, actor = 'human') {
+  const provenance = item.provenance || { origin: 'unknown', createdBy: 'unknown', revision: 0, aiOriginalText: null };
+  provenance.lastEditedBy = actor;
+  provenance.lastEditedAt = new Date().toISOString();
+  provenance.revision = (Number(provenance.revision) || 0) + 1;
+  if (provenance.aiOriginalText) provenance.aiTextRetainedPct = retainedTextPercent(provenance.aiOriginalText, nextText);
+  provenance.edits ||= [];
+  provenance.edits.push({ actor, editedAt: provenance.lastEditedAt, revision: provenance.revision, textHash: textFingerprint(nextText), ...(provenance.aiOriginalText ? { retainedPct: provenance.aiTextRetainedPct } : {}) });
+  provenance.edits = provenance.edits.slice(-50);
+  if (provenance.humanValidation) provenance.humanValidation = null;
+  item.provenance = provenance;
+}
+
+function recordClassificationChange(excerpt, actor, category) {
+  const provenance = excerpt.classificationProvenance || { origin: actor, createdBy: actor, edits: [] };
+  provenance.lastModifiedBy = actor;
+  provenance.lastModifiedAt = new Date().toISOString();
+  provenance.edits ||= [];
+  provenance.edits.push({ actor, modifiedAt: provenance.lastModifiedAt, category: category || null });
+  provenance.edits = provenance.edits.slice(-50);
+  excerpt.classificationProvenance = provenance;
+}
+
+function markContentValidated(item, text, entityType, entityId) {
+  const provenance = item.provenance || { origin: 'unknown', createdBy: 'unknown', revision: 0, aiOriginalText: null };
+  const wasValidated = provenance.humanValidation?.revisionHash === textFingerprint(text);
+  provenance.humanValidation = wasValidated ? null : {
+    status: 'validated', validator: 'human', validatedAt: new Date().toISOString(), revisionHash: textFingerprint(text)
+  };
+  item.provenance = provenance;
+  const retainedPct = provenance.aiOriginalText ? retainedTextPercent(provenance.aiOriginalText, text) : null;
+  logUsage(entityType === 'excerpt' ? 'excerpt_validate' : 'paragraph_validate', {
+    actor: 'human', entityType, entityId, validationStatus: wasValidated ? 'removed' : 'validated',
+    ...(retainedPct === null ? {} : { retainedPct })
+  });
+}
+
+function contentVersionText(item) {
+  if (item && ('was' in item || 'bemerkungen' in item)) {
+    return [item.was ?? item.text ?? '', item.bemerkungen || ''].map((part) => String(part).trim()).filter(Boolean).join('\n\n');
+  }
+  return String(item?.text || '');
+}
+
+function contentValidationIsCurrent(item, text) {
+  return item?.provenance?.humanValidation?.revisionHash === textFingerprint(text);
+}
+
+window.setInterval(() => {
+  if (!workSession?.active) return;
+  if (!workSession.paused && Date.now() - Number(workSession.lastActivityAt || 0) >= 10 * 60 * 1000) pauseWorkSession('inactivity');
+  else $('workSessionTimer').textContent = `${workSession.paused ? 'Pausiert · ' : ''}${formatSessionDuration(currentSessionActiveMs())}`;
+}, 1000);
+['pointerdown', 'keydown', 'input'].forEach((eventName) => document.addEventListener(eventName, touchWorkSession, { passive: true }));
+window.addEventListener('pagehide', () => {
+  if (workSession?.active) {
+    workSession.lastLifecycleAt = Date.now();
+    localStorage.setItem(sessionStorageKey, JSON.stringify(workSession));
+    writeUsageEvent({ eventType: 'session_interrupted', actor: 'system', outcome: 'page_closed', activeDurationMs: currentSessionActiveMs() });
+  }
+});
 
 async function load() {
   const [colonyResponse, referenceResponse, catalogueResponse] = await Promise.all([fetch('/api/colonies'), fetch('/api/references'), fetch('/api/catalogue')]);
@@ -219,6 +512,7 @@ function renderColonies() {
   $('pageTitle').textContent = selectedColony?.name || 'Noch keine Kolonien';
   if (!selectedColony) {
     $('pageSubtitle').textContent = 'Legen Sie über + eine Kolonie an, um mit dem Katalog zu beginnen.';
+    updateSessionUi();
     return;
   }
   const geolocation = selectedColony.geolocation;
@@ -238,6 +532,7 @@ function renderColonies() {
     ? ` <button type="button" class="subtitle-reference-link" data-location-excerpt="${escapeHtml(locationExcerpt.id)}" title="Auszug ${locationReferenceNumber} im Belegene-Panel anzeigen" aria-label="Auszug ${locationReferenceNumber} im Belegene-Panel anzeigen">[${locationReferenceNumber}]</button>`
     : '';
   $('pageSubtitle').innerHTML = `${escapeHtml(subtitle)}${referenceLink}`;
+  updateSessionUi();
 }
 
 function renderEmptyWorkspace() {
@@ -421,6 +716,7 @@ async function createColony(event) {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Die Kolonie konnte nicht angelegt werden.');
     colonies.push(result.colony);
+    logUsage('colony_create', { colonyId: result.colony.id, entityType: 'colony', entityId: result.colony.id, operation: 'create' });
     selectedColony = result.colony;
     selectedCategory = 'general';
     enableWorkspace();
@@ -466,6 +762,8 @@ async function updateColonyMetadata(name) {
     return;
   }
   const localExcerpts = colony.Excerpts || [];
+  const originalSanctuaryIds = new Set((colony.sanctuaries || []).map((sanctuary) => sanctuary.id));
+  const originalSanctuaryNames = new Map((colony.sanctuaries || []).map((sanctuary) => [sanctuary.id, sanctuary.name]));
   const removedSanctuaryIds = new Set((colony.sanctuaries || [])
     .map((sanctuary) => sanctuary.id)
     .filter((sanctuaryId) => !sanctuaries.some((sanctuary) => sanctuary.id === sanctuaryId)));
@@ -481,9 +779,23 @@ async function updateColonyMetadata(name) {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Die Koloniemetadaten konnten nicht gespeichert werden.');
     Object.assign(colony, result.colony);
-    colony.Excerpts = localExcerpts.map((excerpt) => removedSanctuaryIds.has(excerpt.category)
-      ? { ...excerpt, category: null }
-      : excerpt);
+    logUsage('colony_edit', { colonyId: colony.id, entityType: 'colony', entityId: colony.id, operation: 'metadata_edit' });
+    const newSanctuaries = (colony.sanctuaries || []).filter((sanctuary) => !originalSanctuaryIds.has(sanctuary.id));
+    const removedSanctuaryCount = [...removedSanctuaryIds].length;
+    const renamedSanctuaries = (colony.sanctuaries || []).filter((sanctuary) => originalSanctuaryNames.has(sanctuary.id) && originalSanctuaryNames.get(sanctuary.id) !== sanctuary.name).length;
+    if (newSanctuaries.length) logUsage('sanctuary_create', { entityType: 'sanctuary', operation: 'add', count: newSanctuaries.length });
+    if (removedSanctuaryCount) logUsage('sanctuary_delete', { entityType: 'sanctuary', operation: 'remove', count: removedSanctuaryCount });
+    if (renamedSanctuaries) logUsage('sanctuary_edit', { entityType: 'sanctuary', operation: 'rename', count: renamedSanctuaries });
+    let resetExcerptClassifications = 0;
+    colony.Excerpts = localExcerpts.map((excerpt) => {
+      if (!removedSanctuaryIds.has(excerpt.category)) return excerpt;
+      const reset = { ...excerpt, category: null };
+      recordClassificationChange(reset, 'human', null);
+      logUsage('excerpt_classify', { actor: 'human', entityType: 'excerpt', entityId: reset.id, operation: 'reset_after_sanctuary_removed', outcome: 'unclassified' });
+      resetExcerptClassifications += 1;
+      return reset;
+    });
+    if (resetExcerptClassifications) logUsage('excerpt_classify', { actor: 'human', entityType: 'excerpt', operation: 'reset_after_sanctuary_removed', count: resetExcerptClassifications });
     if ((colony.Excerpts || []).some((excerpt) => !excerpt.category)) selectedCategory = 'pending';
     else if (!colony.sanctuaries.some((sanctuary) => sanctuary.id === selectedCategory)) selectedCategory = 'general';
     await syncCataloguePreviewWithSanctuaries(colony);
@@ -528,6 +840,7 @@ async function deleteColony(id) {
     const response = await fetch(`/api/colonies/${encodeURIComponent(colony.id)}`, { method: 'DELETE' });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Die Kolonie konnte nicht entfernt werden.');
+    logUsage('colony_delete', { colonyId: colony.id, entityType: 'colony', entityId: colony.id, operation: 'delete' });
     colonies = colonies.filter((item) => item.id !== id);
     if (selectedColony?.id === id) {
       selectedColony = colonies[0] || null;
@@ -610,27 +923,50 @@ function renderExcerpts() {
     const categoryChip = pending
       ? '<span class="pending-category">Nicht klassifiziert</span>'
       : `<span class="classified-category">${escapeHtml(categoryName(excerpt.category))}</span>`;
-    return `<article class="excerpt ${selectedExcerptIds.has(excerpt.id) ? 'selected' : ''}" data-excerpt-card="${escapeHtml(excerpt.id)}"><div class="excerpt-top"><label><input type="checkbox" data-excerpt="${escapeHtml(excerpt.id)}" ${selectedExcerptIds.has(excerpt.id) ? 'checked' : ''}> <span class="excerpt-id">${escapeHtml(excerpt.id)}</span></label><div class="excerpt-actions"><button class="excerpt-edit icon-btn" data-edit-excerpt="${escapeHtml(excerpt.id)}" title="Auszug bearbeiten" aria-label="Auszug bearbeiten"><i class="ti ti-pencil" aria-hidden="true"></i></button><button class="excerpt-delete icon-btn danger" data-delete-excerpt="${escapeHtml(excerpt.id)}" title="Auszug löschen" aria-label="Auszug löschen"><i class="ti ti-x" aria-hidden="true"></i></button></div></div><p>${escapeHtml(excerpt.text || excerpt.was || '')}</p><div class="excerpt-meta">${excerpt.date ? `<span class="excerpt-created-date">${escapeHtml(excerpt.date)}</span><span>·</span>` : ''}${citation}<span>·</span>${excerpt.webResearch ? '<span>Webquelle</span>' : `<span>S. ${escapeHtml(excerpt.pages || 'nicht angegeben')}</span>`}${categoryChip}</div></article>`;
+    const validExcerpt = contentValidationIsCurrent(excerpt, contentVersionText(excerpt));
+    const validationBadge = validExcerpt ? '<span class="validation-badge"><i class="ti ti-circle-check" aria-hidden="true"></i>Geprüft</span>' : '';
+    const provenanceBadge = excerpt.provenance?.origin === 'ai'
+      ? '<span class="provenance-badge">KI-Text' + (Number.isFinite(excerpt.provenance.aiTextRetainedPct) ? ' · ' + excerpt.provenance.aiTextRetainedPct + '% beibehalten' : '') + '</span>'
+      : excerpt.provenance?.origin === 'human' ? '<span class="provenance-badge">Menschlicher Text</span>' : '';
+    return `<article class="excerpt ${selectedExcerptIds.has(excerpt.id) ? 'selected' : ''}" data-excerpt-card="${escapeHtml(excerpt.id)}"><div class="excerpt-top"><label><input type="checkbox" data-excerpt="${escapeHtml(excerpt.id)}" ${selectedExcerptIds.has(excerpt.id) ? 'checked' : ''}> <span class="excerpt-id">${escapeHtml(excerpt.id)}</span></label><div class="excerpt-actions"><button class="excerpt-validate-btn ${validExcerpt ? 'is-validated' : ''}" data-validate-excerpt="${escapeHtml(excerpt.id)}" title="${validExcerpt ? 'Prüfung zurücknehmen' : 'Auszug als geprüft markieren'}" aria-label="${validExcerpt ? 'Prüfung zurücknehmen' : 'Auszug als geprüft markieren'}"><i class="ti ${validExcerpt ? 'ti-circle-check' : 'ti-check'}" aria-hidden="true"></i></button><button class="excerpt-edit icon-btn" data-edit-excerpt="${escapeHtml(excerpt.id)}" title="Auszug bearbeiten" aria-label="Auszug bearbeiten"><i class="ti ti-pencil" aria-hidden="true"></i></button><button class="excerpt-delete icon-btn danger" data-delete-excerpt="${escapeHtml(excerpt.id)}" title="Auszug löschen" aria-label="Auszug löschen"><i class="ti ti-x" aria-hidden="true"></i></button></div></div><p>${escapeHtml(excerpt.text || excerpt.was || '')}</p><div class="excerpt-meta">${excerpt.date ? `<span class="excerpt-created-date">${escapeHtml(excerpt.date)}</span><span>·</span>` : ''}${citation}<span>·</span>${excerpt.webResearch ? '<span>Webquelle</span>' : `<span>S. ${escapeHtml(excerpt.pages || 'nicht angegeben')}</span>`}${categoryChip}</div><div class="content-review-meta">${validationBadge}${provenanceBadge}</div></article>`;
   }).join('') || '<div class="draft-status">Noch keine Auszüge in dieser Auswahl. Mit + den ersten Auszug hinzufügen.</div>';
 
   document.querySelectorAll('[data-excerpt]').forEach((input) => input.addEventListener('change', () => {
     if (input.checked) selectedExcerptIds.add(input.dataset.excerpt);
     else selectedExcerptIds.delete(input.dataset.excerpt);
     input.closest('.excerpt').classList.toggle('selected', input.checked);
+    logUsage('excerpt_selection', { entityType: 'excerpt', entityId: input.dataset.excerpt, operation: input.checked ? 'select' : 'deselect', count: 1 });
     persistCurrentSelection();
   }));
   document.querySelectorAll('[data-edit-excerpt]').forEach((button) => button.addEventListener('click', () => openExcerptEditor(button.dataset.editExcerpt)));
   document.querySelectorAll('[data-delete-excerpt]').forEach((button) => button.addEventListener('click', () => deleteExcerpt(button.dataset.deleteExcerpt)));
+  document.querySelectorAll('[data-validate-excerpt]').forEach((button) => button.addEventListener('click', () => validateExcerpt(button.dataset.validateExcerpt)));
+  updateSessionUi();
+}
+
+function validateExcerpt(id) {
+  const excerpt = selectedColony?.Excerpts?.find((item) => item.id === id);
+  if (!excerpt) return;
+  const text = contentVersionText(excerpt);
+  markContentValidated(excerpt, text, 'excerpt', excerpt.id);
+  renderExcerpts();
+  saveChanges().catch((error) => {
+    $('draftStatus').className = 'draft-status error';
+    $('draftStatus').textContent = `Prüfmarkierung gesetzt, aber nicht gespeichert: ${error.message}`;
+  });
 }
 
 function selectAllExcerpts() {
   selectedExcerptIds = new Set(excerptsForCategory(selectedCategory).map((excerpt) => excerpt.id));
+  logUsage('excerpt_selection', { entityType: 'excerpt', operation: 'select_all', count: selectedExcerptIds.size });
   persistCurrentSelection();
   renderExcerpts();
 }
 
 function deselectExcerpts() {
+  const deselectedCount = selectedExcerptIds.size;
   selectedExcerptIds.clear();
+  logUsage('excerpt_selection', { entityType: 'excerpt', operation: 'deselect_all', count: deselectedCount });
   persistCurrentSelection();
   renderExcerpts();
 }
@@ -639,6 +975,8 @@ function deleteExcerpt(id) {
   const excerpt = selectedColony.Excerpts.find((item) => item.id === id);
   if (!excerpt || !window.confirm('Diesen Auszug aus der Kolonie löschen?')) return;
   selectedColony.Excerpts = selectedColony.Excerpts.filter((item) => item.id !== id);
+  hasUnsavedResearchChanges = true;
+  logUsage('excerpt_delete', { entityType: 'excerpt', entityId: id, operation: 'delete', count: 1 });
   selectedExcerptIds.delete(id);
   persistCurrentSelection();
   renderExcerpts();
@@ -650,6 +988,8 @@ function clearExcerpts() {
   if (!visible.length || !window.confirm(`Alle ${visible.length} Auszüge in „${categoryName(selectedCategory)}“ löschen? Diese Aktion kann nicht rückgängig gemacht werden.`)) return;
   const ids = new Set(visible.map((item) => item.id));
   selectedColony.Excerpts = selectedColony.Excerpts.filter((item) => !ids.has(item.id));
+  hasUnsavedResearchChanges = true;
+  logUsage('excerpt_delete', { entityType: 'excerpt', operation: 'clear_category', count: visible.length });
   selectedExcerptIds.clear();
   persistCurrentSelection();
   renderExcerpts();
@@ -677,6 +1017,7 @@ async function clearCatalogue() {
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Der Katalog konnte nicht geleert werden.');
+    logUsage('catalogue_clear', { entityType: 'catalogue', entityId: colony.id, operation: 'clear', count: entries.length });
     const savedEntries = result.catalogue.entries.filter((entry) => entry.site.id === colony.id);
     const preview = {
       entries: completeCatalogueEntries(colony, savedEntries),
@@ -713,13 +1054,13 @@ function claimExcerptIds(claim, allowedIds) {
 
 function editableBlock(claim, allowedIds, kind = 'sentence', label = '') {
   const text = claimText(claim);
-  return {
+  return setContentProvenance({
     id: newCatalogueItemId('block'),
     kind,
     label,
     text,
     references: claimExcerptIds(claim, allowedIds).map((excerptId) => ({ id: newCatalogueItemId('ref'), excerptId }))
-  };
+  }, 'ai', text);
 }
 
 function editableFactBlocks(value, allowedIds, label = '') {
@@ -922,6 +1263,10 @@ function sentenceMenuMarkup(entry, section, block) {
     { action: 'sentence-add-reference', label: 'Referenz hinzufügen' }
       ];
   options.push({ action: 'sentence-check-excerpts', label: 'Mit Auszügen abgleichen' });
+  options.push({
+    action: contentValidationIsCurrent(block, block.text) ? 'paragraph-unvalidate' : 'paragraph-validate',
+    label: contentValidationIsCurrent(block, block.text) ? 'Prüfung zurücknehmen' : 'Als geprüft markieren'
+  });
   return menuMarkup(options, { entryId: entry.entryId, sectionId: section.id, blockId: block.id });
 }
 
@@ -981,12 +1326,19 @@ function renderEditableBlock(entry, section, block, sourceNumbers, inline = fals
   const issueTitle = block.aiReviewStatus === 'pending' && block.aiIssueReason ? ' title="' + escapeHtml(block.aiIssueReason) + '"' : '';
   const editable = '<span class="catalogue-editable-text' + proposalClass + '" contenteditable="true" role="textbox" aria-multiline="false" data-entry-id="' + escapeHtml(entry.entryId) + '" data-section-id="' + escapeHtml(section.id) + '" data-block-id="' + escapeHtml(block.id) + '" data-placeholder="Satz eingeben"' + issueTitle + '>' + escapeHtml(block.text || '') + '</span>';
   const refs = blockReferencesMarkup(entry, section, block, sourceNumbers);
+  const validation = contentValidationIsCurrent(block, block.text)
+    ? '<span class="validation-badge"><i class="ti ti-circle-check" aria-hidden="true"></i>Von Ihnen geprüft</span>'
+    : '';
+  const provenance = block.provenance?.origin === 'ai'
+    ? '<span class="provenance-badge">KI-Text' + (Number.isFinite(block.provenance.aiTextRetainedPct) ? ' · ' + block.provenance.aiTextRetainedPct + '% beibehalten' : '') + '</span>'
+    : block.provenance?.origin === 'human' ? '<span class="provenance-badge">Menschlicher Text</span>' : '';
+  const reviewMeta = '<div class="content-review-meta">' + validation + provenance + '</div>';
   const menu = sentenceMenuMarkup(entry, section, block);
   if (block.kind === 'inscription') {
-    return '<div class="inscription-bubble"><span class="inscription-label">' + escapeHtml(block.label || 'Inschrift') + '</span><div class="inscription-bubble-body"><div class="catalogue-sentence-row catalogue-context-block" data-context-menu="sentence">' + editable + menu + '</div>' + refs + '</div></div>';
+    return '<div class="inscription-bubble"><span class="inscription-label">' + escapeHtml(block.label || 'Inschrift') + '</span><div class="inscription-bubble-body"><div class="catalogue-sentence-row catalogue-context-block" data-context-menu="sentence">' + editable + menu + '</div>' + refs + reviewMeta + '</div></div>';
   }
   const className = inline ? 'catalogue-date-item' : 'catalogue-block-group';
-  return '<div class="' + className + '"><div class="catalogue-sentence-row catalogue-context-block" data-context-menu="sentence">' + label + editable + menu + '</div>' + refs + '</div>';
+  return '<div class="' + className + '"><div class="catalogue-sentence-row catalogue-context-block" data-context-menu="sentence">' + label + editable + menu + '</div>' + refs + reviewMeta + '</div>';
 }
 
 function renderDocumentSection(entry, section, sourceNumbers) {
@@ -1016,6 +1368,7 @@ function renderDraft(draft) {
 
 function renderCatalogueDrafts(entries, sourceNumbers) {
   $('draftFields').innerHTML = entries.map((entry) => catalogueEntryMarkup(entry, sourceNumbers)).join('');
+  updateSessionUi();
 }
 
 function catalogueTarget(entryId, sectionId, blockId = null) {
@@ -1084,7 +1437,7 @@ function markCataloguePreviewEdited() {
 }
 
 function createEmptySentence() {
-  return editableBlock({ text: '' }, new Set());
+  return setContentProvenance(editableBlock({ text: '' }, new Set()), 'human', '');
 }
 
 function emptyPatternAssessment() {
@@ -1149,6 +1502,7 @@ function applyMenuAction(actionButton) {
   if (actionButton.dataset.menuAction === 'header-add-sentence') {
     const newBlock = createEmptySentence();
     section.blocks.unshift(newBlock);
+    logUsage('paragraph_create', { entityType: 'paragraph', entityId: newBlock.id, operation: 'manual' });
     closeCatalogueMenus();
     markCataloguePreviewEdited();
     focusBlock(newBlock);
@@ -1157,12 +1511,21 @@ function applyMenuAction(actionButton) {
 
   if (!block) return;
   const action = actionButton.dataset.menuAction;
+  if (action === 'paragraph-validate' || action === 'paragraph-unvalidate') {
+    markContentValidated(block, block.text, 'paragraph', block.id);
+    markCataloguePreviewEdited();
+    closeCatalogueMenus();
+    rerenderCatalogue(section.id);
+    return;
+  }
   if (action === 'review-sentence-keep' || action === 'review-sentence-delete') {
     if (action === 'review-sentence-keep') {
       block.aiReviewStatus = 'kept';
       delete block.aiIssueReason;
+      if (!contentValidationIsCurrent(block, block.text)) markContentValidated(block, block.text, 'paragraph', block.id);
     } else {
       section.blocks = section.blocks.filter((item) => item.id !== block.id);
+      logUsage('paragraph_delete', { entityType: 'paragraph', entityId: block.id, operation: 'reject_ai_issue' });
     }
     closeCatalogueMenus();
     markCataloguePreviewEdited();
@@ -1187,6 +1550,7 @@ function applyMenuAction(actionButton) {
     delete block.aiProposalStatus;
     delete block.aiCorrectionFor;
     (block.references || []).forEach((reference) => delete reference.aiProposalStatus);
+    if (!contentValidationIsCurrent(block, block.text)) markContentValidated(block, block.text, 'paragraph', block.id);
     closeCatalogueMenus();
     markCataloguePreviewEdited();
     rerenderCatalogue(section.id);
@@ -1194,6 +1558,7 @@ function applyMenuAction(actionButton) {
   }
   if (action === 'proposal-sentence-reject') {
     section.blocks = section.blocks.filter((item) => item.id !== block.id);
+    logUsage('paragraph_delete', { entityType: 'paragraph', entityId: block.id, operation: 'reject_ai_proposal' });
     closeCatalogueMenus();
     markCataloguePreviewEdited();
     rerenderCatalogue(section.id);
@@ -1218,6 +1583,7 @@ function applyMenuAction(actionButton) {
     const newBlock = createEmptySentence();
     const index = section.blocks.findIndex((item) => item.id === block.id);
     section.blocks.splice(index + (action === 'sentence-add-below' ? 1 : 0), 0, newBlock);
+    logUsage('paragraph_create', { entityType: 'paragraph', entityId: newBlock.id, operation: 'manual' });
     closeCatalogueMenus();
     markCataloguePreviewEdited();
     focusBlock(newBlock);
@@ -1225,6 +1591,7 @@ function applyMenuAction(actionButton) {
   }
   if (action === 'sentence-delete') {
     section.blocks = section.blocks.filter((item) => item.id !== block.id);
+    logUsage('paragraph_delete', { entityType: 'paragraph', entityId: block.id, operation: 'manual' });
     closeCatalogueMenus();
     markCataloguePreviewEdited();
     rerenderCatalogue();
@@ -1244,6 +1611,7 @@ function applyMenuAction(actionButton) {
   }
   if (action === 'reference-delete') {
     block.references = block.references.filter((item) => item.id !== referenceId);
+    logUsage('reference_edit', { entityType: 'reference_link', entityId: referenceId, operation: 'delete' });
     closeCatalogueMenus();
     markCataloguePreviewEdited();
     rerenderCatalogue();
@@ -1280,6 +1648,7 @@ function insertPickedExcerpt(excerptId) {
     }
     block.references.splice(index + (pick.position === 'after' ? 1 : 0), 0, reference);
   }
+  logUsage('reference_add', { entityType: 'reference_link', entityId: reference.id, operation: 'manual_add' });
   pendingReferencePick = null;
   $('excerptList').classList.remove('pick-reference-mode');
   markCataloguePreviewEdited();
@@ -1334,11 +1703,13 @@ function applyCatalogueAugmentations(entry, additions, issues, allowedExcerptIds
             aiCorrectionFor: block.id,
             references: excerptIds.map((excerptId) => ({ id: newCatalogueItemId('ref'), excerptId, aiProposalStatus: 'pending' }))
           };
+          setContentProvenance(correction, 'ai', correctionText);
           const index = section.blocks.findIndex((item) => item.id === block.id);
           section.blocks.splice(index + 1, 0, correction);
           blockById.set(correction.id, correction);
           excerptIds.forEach((id) => addedExcerptIds.add(id));
           corrections += 1;
+          logUsage('paragraph_create', { actor: 'ai', sourceMode: 'ai-assisted', entityType: 'paragraph', entityId: correction.id, operation: 'correction_proposal' });
         }
       }
     } else if (issue.type === 'incorrect_reference') {
@@ -1353,6 +1724,7 @@ function applyCatalogueAugmentations(entry, additions, issues, allowedExcerptIds
         block.references.push({ id: newCatalogueItemId('ref'), excerptId, aiProposalStatus: 'pending' });
         addedExcerptIds.add(excerptId);
         references += 1;
+        logUsage('reference_add', { actor: 'ai', sourceMode: 'ai-assisted', entityType: 'reference_link', operation: 'suggested', count: 1 });
       }
     }
   }
@@ -1368,6 +1740,7 @@ function applyCatalogueAugmentations(entry, additions, issues, allowedExcerptIds
         block.references.push({ id: newCatalogueItemId('ref'), excerptId, aiProposalStatus: 'pending' });
         addedExcerptIds.add(excerptId);
         references += 1;
+        logUsage('reference_add', { actor: 'ai', sourceMode: 'ai-assisted', entityType: 'reference_link', operation: 'suggested', count: 1 });
       }
       continue;
     }
@@ -1383,10 +1756,13 @@ function applyCatalogueAugmentations(entry, additions, issues, allowedExcerptIds
       aiProposalStatus: 'pending',
       references: excerptIds.map((excerptId) => ({ id: newCatalogueItemId('ref'), excerptId, aiProposalStatus: 'pending' }))
     };
+    setContentProvenance(block, 'ai', text);
     section.blocks ||= [];
     section.blocks.push(block);
     excerptIds.forEach((id) => addedExcerptIds.add(id));
     facts += 1;
+    logUsage('paragraph_create', { actor: 'ai', sourceMode: 'ai-assisted', entityType: 'paragraph', entityId: block.id, operation: 'augmentation_proposal' });
+    logUsage('reference_add', { actor: 'ai', sourceMode: 'ai-assisted', entityType: 'reference_link', operation: 'suggested', count: excerptIds.length });
   }
   if (facts || references || flaggedFacts || flaggedReferences || corrections) {
     entry.sourceExcerptIds = [...new Set([...(entry.sourceExcerptIds || []), ...addedExcerptIds])];
@@ -1574,6 +1950,7 @@ async function augmentExistingCatalogue(colony, sanctuaries, selectedExcerpts) {
   }
 
   const changed = addedFacts > 0 || addedReferences > 0 || flaggedFacts > 0 || flaggedReferences > 0 || corrections > 0;
+  logUsage('catalogue_augment', { actor: 'ai', sourceMode: 'ai-assisted', entityType: 'catalogue', entityId: colony.id, operation: 'check_and_augment', count: addedFacts + addedReferences + corrections, outcome: changed ? 'changes_proposed' : 'no_changes' });
   generatedCataloguePreviews.set(colony.id, {
     ...preview,
     entries,
@@ -1663,6 +2040,12 @@ async function generateDraft() {
     }
     if (!generated.length) throw new Error('Für keines der Heiligtümer sind passende ausgewählte Auszüge vorhanden.');
     const generatedCount = generated.length;
+    logUsage('catalogue_generate', { actor: 'ai', sourceMode: 'ai-assisted', entityType: 'catalogue', entityId: colony.id, operation: 'generate', count: generatedCount });
+    const generatedReferenceCount = generated.reduce((sum, entry) => sum + (entry.document?.sections || []).reduce((sectionSum, section) => sectionSum + (section.blocks || []).reduce((blockSum, block) => blockSum + (block.references || []).length, 0), 0), 0);
+    if (generatedReferenceCount) logUsage('reference_add', { actor: 'ai', sourceMode: 'ai-assisted', entityType: 'reference_link', operation: 'generated', count: generatedReferenceCount });
+    generated.forEach((entry) => (entry.document?.sections || []).forEach((section) => (section.blocks || []).forEach((block) => {
+      if (String(block.text || '').trim()) logUsage('paragraph_create', { actor: 'ai', sourceMode: 'ai-assisted', entityType: 'paragraph', entityId: block.id, operation: 'generated' });
+    })));
     const completeEntries = completeCatalogueEntries(colony, generated);
     generatedCataloguePreviews.set(colony.id, {
       entries: completeEntries,
@@ -1677,6 +2060,7 @@ async function generateDraft() {
       renderCatalogueDrafts(completeEntries, sourceNumbers);
     }
   } catch (error) {
+    logUsage('operation_error', { entityType: 'catalogue', operation: 'generation', errorCategory: 'ai_generation_failed' });
     $('draftStatus').className = 'draft-status error';
     $('draftStatus').textContent = error.message;
   } finally {
@@ -1727,9 +2111,20 @@ function saveExcerpt(event) {
     selectedForDraft: existing?.selectedForDraft !== false,
     date: existing ? existing.date : new Date().toISOString().slice(0, 10)
   };
-  if (existing) Object.assign(existing, excerpt);
-  else selectedColony.Excerpts.push(excerpt);
+  if (existing) {
+    if (!contentUnchanged) markContentEdited(existing, contentVersionText({ was, bemerkungen }), 'human');
+    const previousCategory = existing.category || null;
+    Object.assign(existing, excerpt);
+    if (previousCategory !== excerpt.category) recordClassificationChange(existing, 'human', excerpt.category);
+    logUsage(contentUnchanged ? 'excerpt_edit' : 'excerpt_edit', { entityType: 'excerpt', entityId: existing.id, operation: contentUnchanged ? 'metadata_edit' : 'text_edit', ...(existing.provenance?.aiOriginalText ? { retainedPct: existing.provenance.aiTextRetainedPct } : {}) });
+    if (previousCategory !== excerpt.category) logUsage('excerpt_classify', { actor: 'human', entityType: 'excerpt', entityId: existing.id, operation: 'manual_reclassify', outcome: excerpt.category || 'unclassified' });
+  } else {
+    setContentProvenance(excerpt, 'human', text);
+    selectedColony.Excerpts.push(excerpt);
+    logUsage('excerpt_create', { actor: 'human', entityType: 'excerpt', entityId: excerpt.id, operation: 'manual' });
+  }
   if (!contentUnchanged) selectedColony.sanctuaryListNeedsRefresh = true;
+  hasUnsavedResearchChanges = true;
   excerptDialog.close();
   selectedCategory = excerpt.category || 'pending';
   selectCategory(selectedCategory);
@@ -1772,11 +2167,12 @@ async function searchSiteLocation() {
         url: sourceUrl
       };
       references.push(reference);
+      logUsage('literature_create', { actor: 'ai', sourceMode: 'ai-assisted', entityType: 'literature', entityId: reference.id, operation: 'web_source' });
     }
 
     const identity = makeExcerptIdentity(colony);
     const excerptText = String(result.excerptText).trim();
-    colony.Excerpts.push({
+    const excerpt = {
       ...identity,
       text: excerptText,
       was: excerptText,
@@ -1789,7 +2185,11 @@ async function searchSiteLocation() {
       date: today,
       webResearch: true,
       webSourceUrl: sourceUrl
-    });
+    };
+    setContentProvenance(excerpt, 'ai', contentVersionText(excerpt));
+    recordClassificationChange(excerpt, 'ai', 'general');
+    colony.Excerpts.push(excerpt);
+    logUsage('excerpt_create', { actor: 'ai', sourceMode: 'ai-assisted', entityType: 'excerpt', entityId: excerpt.id, operation: 'web_research' });
     colony.geolocation = {
       summary: String(result.locationSummary).trim(),
       latitude: result.latitude ?? null,
@@ -1800,6 +2200,7 @@ async function searchSiteLocation() {
       sourceUrl,
       updatedAt: new Date().toISOString()
     };
+    hasUnsavedResearchChanges = true;
     if (selectedColony?.id === colony.id) {
       selectedCategory = 'general';
       selectCategory('general');
@@ -1807,6 +2208,7 @@ async function searchSiteLocation() {
       $('draftStatus').textContent = 'Standort recherchiert und als Auszug mit Literaturangabe hinzugefügt. Mit „Änderungen speichern“ werden Kolonie, Literatur und Katalogdaten gesichert.';
     }
   } catch (error) {
+    logUsage('operation_error', { entityType: 'site', operation: 'web_location_search', errorCategory: 'search_failed' });
     if (selectedColony?.id === colony.id) {
       $('draftStatus').className = 'draft-status error';
       $('draftStatus').textContent = error.message;
@@ -1908,7 +2310,7 @@ async function startPdfExcerptImport() {
       const was = String(item.was || item.text || '').trim();
       const identity = makeExcerptIdentity(identityAllocator);
       identityAllocator.Excerpts.push(identity);
-      return {
+      const excerpt = {
         ...identity,
         text: was,
         was,
@@ -1920,11 +2322,13 @@ async function startPdfExcerptImport() {
         selectedForDraft: true,
         date: importedAt
       };
+      return setContentProvenance(excerpt, 'ai', contentVersionText(excerpt));
     }).filter((excerpt) => excerpt.text);
     if (!imported.length) throw new Error('Die PDF-Auswertung enthielt keine verwertbaren Auszüge.');
 
     colony.nextExcerptReferenceNumber = identityAllocator.nextExcerptReferenceNumber;
     colony.Excerpts.push(...imported);
+    imported.forEach((excerpt) => logUsage('excerpt_create', { actor: 'ai', sourceMode: 'ai-assisted', entityType: 'excerpt', entityId: excerpt.id, operation: sourceKind + '_import' }));
     colony.sanctuaryListNeedsRefresh = true;
     if (selectedColony?.id === colony.id) {
       selectedCategory = 'pending';
@@ -1932,7 +2336,9 @@ async function startPdfExcerptImport() {
       renderColonies();
     }
     await saveImportedExcerpts(imported.length, `„${file.name}“ mit ${reference.short}`, { deferred: true });
+    logUsage('excerpt_import', { actor: 'ai', sourceMode: 'ai-assisted', entityType: 'excerpt', operation: sourceKind, count: imported.length });
   } catch (error) {
+    logUsage('operation_error', { entityType: 'excerpt', operation: sourceKind + '_import', errorCategory: 'ai_import_failed' });
     $('draftStatus').className = 'draft-status error';
     $('draftStatus').textContent = error.message;
   } finally {
@@ -1963,6 +2369,8 @@ async function importExcerpts(event) {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'DOCX-Import fehlgeschlagen.');
       const blocks = Array.isArray(result.blocks) ? result.blocks : [];
+      const previousReferenceIds = new Set(references.map((item) => item.id));
+      const modifiedReferenceIds = new Set();
       let referencesChanged = false;
       const imported = [];
       for (const block of blocks) {
@@ -1978,10 +2386,11 @@ async function importExcerpts(event) {
         if (abstract && !String(reference.abstract || '').includes(abstract)) {
           reference.abstract = [reference.abstract, abstract].filter(Boolean).join('\n\n');
           referencesChanged = true;
+          if (previousReferenceIds.has(reference.id)) modifiedReferenceIds.add(reference.id);
         }
         for (const item of block.excerpts || []) {
           const identity = makeExcerptIdentity(selectedColony, item.id);
-          imported.push({
+          const excerpt = {
             ...identity,
             text: item.text || '',
             was: item.was ?? item.text ?? '',
@@ -1992,12 +2401,16 @@ async function importExcerpts(event) {
             category: null,
             selectedForDraft: true,
             date: new Date().toISOString().slice(0, 10)
-          });
+          };
+          imported.push(setContentProvenance(excerpt, 'human', excerpt.text));
         }
       }
       if (referencesChanged) {
         const saveReferenceResponse = await fetch('/api/references', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ references }) });
         if (!saveReferenceResponse.ok) throw new Error('Die Literaturangaben konnten nicht gespeichert werden.');
+        const createdReferences = references.filter((reference) => !previousReferenceIds.has(reference.id));
+        if (createdReferences.length) logUsage('literature_create', { actor: 'human', sourceMode: 'manual', entityType: 'literature', operation: 'docx_import', count: createdReferences.length });
+        modifiedReferenceIds.forEach((id) => logUsage('literature_edit', { actor: 'human', sourceMode: 'manual', entityType: 'literature', entityId: id, operation: 'docx_abstract' }));
       }
       if (!imported.length) throw new Error('In der DOCX-Datei wurden keine Auszüge in den Tabellen gefunden.');
       selectedColony.Excerpts.push(...imported);
@@ -2005,24 +2418,34 @@ async function importExcerpts(event) {
       const sanctuaryResult = await updateSanctuaryListFromImportedEvidence(selectedColony);
       selectCategory('pending');
       await saveImportedExcerpts(imported.length, `„${file.name}“`, sanctuaryResult);
+      logUsage('excerpt_import', { actor: 'human', sourceMode: 'manual', entityType: 'excerpt', operation: 'docx', count: imported.length });
+      imported.forEach((excerpt) => logUsage('excerpt_create', { actor: 'human', sourceMode: 'manual', entityType: 'excerpt', entityId: excerpt.id, operation: 'docx_import' }));
       return;
     }
 
     const importedFile = JSON.parse(await file.text());
     const entries = Array.isArray(importedFile) ? importedFile : (importedFile.Excerpts || importedFile.excerpts);
     if (!Array.isArray(entries)) throw new Error('Der Import erwartet eine Liste von Auszügen oder ein Objekt mit „Excerpts“.');
-    const imported = entries.map((item) => ({
-      ...makeExcerptIdentity(selectedColony, item.id), text: item.text || '', was: item.was ?? item.text ?? '', bemerkungen: item.bemerkungen || '', referenceId: item.referenceId,
-      source: item.source || '', pages: item.pages || '', date: item.date || new Date().toISOString().slice(0, 10),
-      category: null,
-      selectedForDraft: item.selectedForDraft !== false
-    }));
+    const imported = entries.map((item) => {
+      const excerpt = {
+        ...makeExcerptIdentity(selectedColony, item.id), text: item.text || '', was: item.was ?? item.text ?? '', bemerkungen: item.bemerkungen || '', referenceId: item.referenceId,
+        source: item.source || '', pages: item.pages || '', date: item.date || new Date().toISOString().slice(0, 10),
+        category: null,
+        selectedForDraft: item.selectedForDraft !== false,
+        ...(item.provenance ? { provenance: item.provenance } : {})
+      };
+      if (!excerpt.provenance) setContentProvenance(excerpt, 'human', excerpt.text || excerpt.was);
+      return excerpt;
+    });
     selectedColony.Excerpts.push(...imported);
     selectedColony.sanctuaryListNeedsRefresh = true;
     const sanctuaryResult = await updateSanctuaryListFromImportedEvidence(selectedColony);
     selectCategory('pending');
     await saveImportedExcerpts(imported.length, `„${file.name}“`, sanctuaryResult);
+    logUsage('excerpt_import', { actor: 'human', sourceMode: 'manual', entityType: 'excerpt', operation: 'json', count: imported.length });
+    imported.forEach((excerpt) => logUsage('excerpt_create', { actor: 'human', sourceMode: 'manual', entityType: 'excerpt', entityId: excerpt.id, operation: 'json_import' }));
   } catch (error) {
+    logUsage('operation_error', { entityType: 'excerpt', operation: 'document_import', errorCategory: 'import_failed' });
     $('draftStatus').className = 'draft-status error';
     $('draftStatus').textContent = error.message;
   } finally {
@@ -2068,6 +2491,7 @@ function createCatalogueEntriesFromImport(result, colony) {
           text: String(importedBlock.text || ''),
           references: []
         };
+        setContentProvenance(block, 'human', block.text);
         for (const importedReference of importedBlock.references || []) {
           const excerptIds = [...new Set(importedReference.excerptIds || [])]
             .filter((id) => colony.Excerpts.some((excerpt) => excerpt.id === id));
@@ -2177,7 +2601,12 @@ async function importCatalogue(event) {
       $('draftStatus').className = 'draft-status success';
       $('draftStatus').textContent = `${importedEntries.length} Katalogeinträge aus „${file.name}“ wurden importiert und gespeichert. Die vorhandenen Überschriften blieben erhalten.`;
     }
+    logUsage('catalogue_import', { actor: 'ai', sourceMode: 'ai-assisted', entityType: 'catalogue', entityId: colony.id, operation: 'word_import', count: importedEntries.length });
+    importedEntries.forEach((entry) => (entry.document?.sections || []).forEach((section) => (section.blocks || []).forEach((block) => {
+      if (String(block.text || '').trim()) logUsage('paragraph_create', { actor: 'human', sourceMode: 'manual', entityType: 'paragraph', entityId: block.id, operation: 'word_import' });
+    })));
   } catch (error) {
+    logUsage('operation_error', { entityType: 'catalogue', operation: 'document_import', errorCategory: 'import_failed' });
     if (selectedColony?.id === colony.id) {
       $('draftStatus').className = 'draft-status error';
       $('draftStatus').textContent = error.message;
@@ -2224,6 +2653,7 @@ async function exportCatalogue() {
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    logUsage('catalogue_export', { entityType: 'catalogue', entityId: colony.id, operation: 'docx', count: preview.entries.length });
     if (selectedColony?.id === colony.id) {
       $('draftStatus').className = 'draft-status success';
       $('draftStatus').textContent = `Der Katalog für ${colony.name} wurde als Word-Datei mit Fußnoten exportiert.`;
@@ -2264,6 +2694,7 @@ async function exportExcerpts() {
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    logUsage('excerpts_export', { entityType: 'excerpt', entityId: selectedColony.id, operation: 'docx', count: (selectedColony.Excerpts || []).length });
     $('draftStatus').className = 'draft-status success';
     $('draftStatus').textContent = `${(selectedColony.Excerpts || []).length} Auszüge wurden als Word-Datei exportiert und nach Literatur gruppiert.`;
   } catch (error) {
@@ -2320,6 +2751,7 @@ async function updateSanctuaryListFromImportedEvidence(colony) {
     if (!response.ok) throw new Error(result.error || 'Die Heiligtümer konnten nicht erkannt werden.');
     const names = Array.isArray(result.sanctuaries) ? result.sanctuaries : [];
     const added = addDetectedSanctuaries(colony, names);
+    if (added) logUsage('sanctuary_create', { actor: 'ai', sourceMode: 'ai-assisted', entityType: 'sanctuary', operation: 'detected', count: added, colonyId: colony.id });
     let resetToUnclassified = 0;
     if (hadNoSanctuaries && added) {
       for (const excerpt of colony.Excerpts || []) {
@@ -2423,10 +2855,16 @@ async function categorizePendingExcerpts() {
     for (const excerpt of classificationTargets) {
       const category = categories.get(excerpt.id);
       if (!allowed.has(category)) continue;
+      const previousCategory = excerpt.category || null;
       excerpt.category = category;
+      if (previousCategory !== (category || null)) {
+        recordClassificationChange(excerpt, 'ai', category);
+        logUsage('excerpt_classify', { actor: 'ai', sourceMode: 'ai-assisted', entityType: 'excerpt', entityId: excerpt.id, operation: 'automatic_classification', outcome: category || 'unclassified' });
+      }
       if (category === null) leftUnclassified += 1;
       else updated += 1;
     }
+    logUsage('excerpt_classify', { actor: 'ai', sourceMode: 'ai-assisted', entityType: 'excerpt', operation: 'automatic_classification', count: classificationTargets.length, outcome: `${updated}_assigned_${leftUnclassified}_pending` });
     if (selectedColony?.id === colony.id) {
       if (leftUnclassified) selectedCategory = 'pending';
       else if (selectedCategory === 'pending') selectedCategory = 'general';
@@ -2437,6 +2875,7 @@ async function categorizePendingExcerpts() {
       await saveAfterClassification(colony, status);
     }
   } catch (error) {
+    logUsage('operation_error', { actor: 'ai', sourceMode: 'ai-assisted', entityType: 'excerpt', operation: 'classification', errorCategory: 'classification_failed' });
     if (selectedColony?.id === colony.id) {
       $('draftStatus').className = 'draft-status error';
       $('draftStatus').textContent = error.message;
@@ -2473,6 +2912,7 @@ function renderReferences() {
   }).join('') || '<div class="draft-status">Noch keine Literaturangaben vorhanden.</div>';
   document.querySelectorAll('[data-edit-reference]').forEach((button) => button.addEventListener('click', () => editReference(button.dataset.editReference)));
   document.querySelectorAll('[data-delete-reference]').forEach((button) => button.addEventListener('click', () => deleteReference(button.dataset.deleteReference)));
+  updateSessionUi();
 }
 
 async function deleteReference(id) {
@@ -2480,6 +2920,7 @@ async function deleteReference(id) {
   if (!reference || !window.confirm(`Literaturangabe „${reference.short}“ löschen? Bestehende Auszüge bleiben erhalten, sind danach aber nicht mehr verknüpft.`)) return;
   references = references.filter((item) => item.id !== id);
   await fetch('/api/references', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ references }) });
+  logUsage('literature_delete', { entityType: 'literature', entityId: id, operation: 'delete' });
   renderReferences();
   editReference();
 }
@@ -2502,6 +2943,7 @@ async function saveReference() {
   if (index >= 0) references[index] = reference;
   else references.push(reference);
   await fetch('/api/references', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ references }) });
+  logUsage(index >= 0 ? 'literature_edit' : 'literature_create', { entityType: 'literature', entityId: id, operation: index >= 0 ? 'edit' : 'create' });
   renderReferences();
   editReference();
 }
@@ -2555,6 +2997,8 @@ async function saveChanges() {
     $('draftStatus').className = 'draft-status success';
     $('draftStatus').textContent = 'Kolonie-, Literatur- und Standortdaten wurden im Katalog gespeichert.';
   }
+  hasUnsavedResearchChanges = false;
+  logUsage('manual_save', { entityType: 'site_data', entityId: selectedColony.id, operation: 'save', count: entries.length });
   $('saveLabel').textContent = preview?.entries?.length ? 'Katalog gespeichert ✓' : (result.saved ? 'Gespeichert ✓' : 'Änderungen speichern');
   setTimeout(() => { $('saveLabel').textContent = 'Änderungen speichern'; }, 1600);
 }
@@ -2590,6 +3034,74 @@ function showAndHighlightExcerpt(excerpt) {
   excerptHighlightTimer = setTimeout(() => card.classList.remove('reference-highlight'), 5000);
 }
 
+async function openUsageExport() {
+  try {
+    const response = await fetch('/api/usage-events', { cache: 'no-store' });
+    if (response.ok) {
+      const summary = await response.json();
+      $('usageExportSummary').textContent = `${summary.eventCount} Ereignisse aus ${summary.sessionCount} Arbeitssitzungen sind lokal gespeichert.`;
+    } else $('usageExportSummary').textContent = 'Das Protokoll wird beim Export aus den lokal gespeicherten Ereignissen erstellt.';
+  } catch {
+    $('usageExportSummary').textContent = 'Das Protokoll wird beim Export aus den lokal gespeicherten Ereignissen erstellt.';
+  }
+  $('usageExportDialog').showModal();
+}
+
+async function downloadUsageExport(format) {
+  try {
+    const response = await fetch(`/api/usage-export?format=${encodeURIComponent(format)}`, { cache: 'no-store' });
+    if (!response.ok) {
+      const result = await response.json();
+      throw new Error(result.error || 'Das Nutzungsprotokoll konnte nicht exportiert werden.');
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `roman-sanctuary-usage-events.${format}`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    $('usageExportDialog').close();
+  } catch (error) {
+    window.alert(error.message);
+  }
+}
+
+async function resetUsageLog() {
+  if (workSession?.active) return;
+  const confirmed = window.confirm('Alle lokal gespeicherten Nutzungsereignisse dauerhaft löschen? Dieser Schritt kann nicht rückgängig gemacht werden.');
+  if (!confirmed) return;
+  const button = $('resetUsageLogBtn');
+  button.disabled = true;
+  try {
+    await usageWriteQueue;
+    const response = await fetch('/api/usage-events', { method: 'DELETE' });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || 'Das Protokoll konnte nicht zurückgesetzt werden.');
+    $('usageExportSummary').textContent = 'Das lokale Nutzungsprotokoll wurde zurückgesetzt. Neue Ereignisse werden ab der nächsten Arbeitssitzung erfasst.';
+  } catch (error) {
+    window.alert(error.message);
+  } finally {
+    button.disabled = Boolean(workSession?.active);
+  }
+}
+
+$('workSessionBtn').addEventListener('click', () => {
+  if (!workSession?.active) { $('workSessionDialog').showModal(); return; }
+  if (workSession.paused) resumeWorkSession();
+  else endWorkSession();
+});
+$('confirmWorkSessionBtn').addEventListener('click', startWorkSession);
+$('usageExportBtn').addEventListener('click', openUsageExport);
+$('downloadUsageJsonlBtn').addEventListener('click', () => downloadUsageExport('jsonl'));
+$('downloadUsageCsvBtn').addEventListener('click', () => downloadUsageExport('csv'));
+$('resetUsageLogBtn').addEventListener('click', resetUsageLog);
+$('saveWorkloadSurveyBtn').addEventListener('click', () => validateSurvey(false));
+$('skipWorkloadSurveyBtn').addEventListener('click', () => validateSurvey(true));
+document.querySelectorAll('[data-tlx]').forEach((input) => input.addEventListener('input', () => { input.nextElementSibling.value = input.value; }));
+
 $('draftBtn').addEventListener('click', generateDraft);
 $('clearCatalogueBtn').addEventListener('click', clearCatalogue);
 $('importCatalogueBtn').addEventListener('click', () => $('catalogueImportInput').click());
@@ -2624,14 +3136,37 @@ $('draftFields').addEventListener('contextmenu', (event) => {
   event.preventDefault();
   openCatalogueMenu(menu, event.clientX, contextTarget.dataset.contextMenu === 'reference');
 });
+$('draftFields').addEventListener('focusin', (event) => {
+  const editor = event.target.closest('.catalogue-editable-text');
+  if (editor) editor.dataset.editStartText = editor.textContent.replace(/\r\n?/g, '\n');
+});
 $('draftFields').addEventListener('input', (event) => {
   const editor = event.target.closest('.catalogue-editable-text');
   if (!editor) return;
   const { block } = catalogueTarget(editor.dataset.entryId, editor.dataset.sectionId, editor.dataset.blockId);
   if (block) {
     block.text = editor.textContent.replace(/\r\n?/g, '\n');
+    if (block.provenance?.humanValidation && !contentValidationIsCurrent(block, block.text)) block.provenance.humanValidation = null;
     markCataloguePreviewEdited();
   }
+});
+$('draftFields').addEventListener('focusout', (event) => {
+  const editor = event.target.closest('.catalogue-editable-text');
+  if (!editor || editor.dataset.editStartText === undefined) return;
+  const nextText = editor.textContent.replace(/\r\n?/g, '\n');
+  const before = editor.dataset.editStartText;
+  delete editor.dataset.editStartText;
+  if (before === nextText) return;
+  const { block, section } = catalogueTarget(editor.dataset.entryId, editor.dataset.sectionId, editor.dataset.blockId);
+  if (!block) return;
+  const newlyAuthored = !before.trim() && nextText.trim() && !block.provenance;
+  if (newlyAuthored) setContentProvenance(block, 'human', nextText);
+  else markContentEdited(block, nextText, 'human');
+  logUsage(newlyAuthored ? 'paragraph_create' : 'paragraph_edit', {
+    actor: 'human', entityType: 'paragraph', entityId: block.id,
+    operation: newlyAuthored ? 'manual' : 'text_edit', ...(block.provenance.aiOriginalText ? { retainedPct: block.provenance.aiTextRetainedPct } : {})
+  });
+  rerenderCatalogue(section?.id || '');
 });
 $('excerptList').addEventListener('click', handleExcerptReferenceClick);
 document.addEventListener('click', (event) => {
@@ -2647,7 +3182,7 @@ document.addEventListener('keydown', (event) => {
     $('draftStatus').textContent = 'Referenzauswahl abgebrochen.';
   }
 });
-$('saveBtn').addEventListener('click', () => saveChanges().catch((error) => { $('draftStatus').className = 'draft-status error'; $('draftStatus').textContent = error.message; }));
+$('saveBtn').addEventListener('click', () => saveChanges().catch((error) => { logUsage('operation_error', { entityType: 'site_data', operation: 'manual_save', errorCategory: 'save_failed' }); $('draftStatus').className = 'draft-status error'; $('draftStatus').textContent = error.message; }));
 $('updateBtn').addEventListener('click', async () => {
   const button = $('updateBtn');
   const label = button.querySelector('span');
@@ -2752,21 +3287,56 @@ $('tutorialDialog').addEventListener('click', (event) => {
 $('newReferenceBtn').addEventListener('click', () => { editReference(); $('referenceShort').focus(); });
 $('saveReferenceBtn').addEventListener('click', saveReference);
 $('importInput').setAttribute('accept', '.docx,.json,application/json');
-async function checkForUpdates() {
+let versionCheckStatusTimer = null;
+
+async function checkForUpdates(forceRefresh = false) {
+  const checkButton = $('versionCheckBtn');
+  const versionLabel = $('appVersionLabel');
+  if (forceRefresh) {
+    window.clearTimeout(versionCheckStatusTimer);
+    checkButton.disabled = true;
+    checkButton.setAttribute('aria-busy', 'true');
+    checkButton.title = 'Suche nach einer neuen Version …';
+  }
   try {
-    const response = await fetch('/api/update/check', { cache: 'no-store' });
-    if (!response.ok) return;
+    const endpoint = forceRefresh ? '/api/update/check?refresh=1' : '/api/update/check';
+    const response = await fetch(endpoint, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const update = await response.json();
     if (update.currentVersion) {
-      $('appVersionLabel').textContent = `Version ${update.currentVersion}`;
-      $('appVersionLabel').title = `Installierte GitHub-Version ${update.currentVersion}`;
+      versionLabel.textContent = `Version ${update.currentVersion}`;
+      versionLabel.title = `Installierte GitHub-Version ${update.currentVersion}`;
     }
-    if (!update.available) return;
     const button = $('updateBtn');
-    button.hidden = false;
-    button.title = `Neue Version ${update.latestVersion} installieren`;
+    button.hidden = !update.available;
+    if (update.available) {
+      button.title = `Neue Version ${update.latestVersion} installieren`;
+      checkButton.title = `Neue Version ${update.latestVersion} verfügbar – klicken, um erneut zu suchen`;
+    } else if (forceRefresh) {
+      const current = update.currentVersion ? `Version ${update.currentVersion}` : 'Diese Version';
+      const status = `${current} · aktuell`;
+      versionLabel.textContent = status;
+      checkButton.title = 'Es ist keine neuere Version verfügbar';
+      versionCheckStatusTimer = window.setTimeout(() => {
+        if (versionLabel.textContent === status) versionLabel.textContent = current;
+        checkButton.title = 'Klicken, um erneut nach einer neuen Version zu suchen';
+      }, 4000);
+    }
   } catch {
     // Update checking is optional; the local catalogue stays usable offline.
+    if (forceRefresh) {
+      versionLabel.textContent = 'Prüfung fehlgeschlagen';
+      versionLabel.title = 'Die Versionsprüfung ist fehlgeschlagen. Erneut klicken, um es noch einmal zu versuchen.';
+      versionCheckStatusTimer = window.setTimeout(() => {
+        versionLabel.textContent = `Version ${usageAppVersion || ''}`.trim();
+        checkButton.title = 'Klicken, um erneut nach einer neuen Version zu suchen';
+      }, 4000);
+    }
+  } finally {
+    if (forceRefresh) {
+      checkButton.disabled = false;
+      checkButton.removeAttribute('aria-busy');
+    }
   }
 }
 
@@ -2776,6 +3346,7 @@ async function loadAppVersion() {
     if (!response.ok) return;
     const { version } = await response.json();
     if (!version) return;
+    usageAppVersion = version;
     $('appVersionLabel').textContent = `Version ${version}`;
     $('appVersionLabel').title = `Installierte GitHub-Version ${version}`;
   } catch {
@@ -2785,5 +3356,7 @@ async function loadAppVersion() {
 
 loadAppVersion();
 checkForUpdates();
+$('versionCheckBtn').addEventListener('click', () => checkForUpdates(true));
+updateSessionUi();
 window.setInterval(checkForUpdates, 30 * 60 * 1000);
 load().catch((error) => { $('pageTitle').textContent = 'Arbeitsbereich nicht geladen'; $('pageSubtitle').textContent = error.message; });

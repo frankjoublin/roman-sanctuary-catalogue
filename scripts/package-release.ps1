@@ -11,9 +11,13 @@ try {
   foreach ($file in @('server.js', 'package.json', 'package-lock.json', 'start-server.cmd', 'stop-server.cmd', 'README.md', '.env.example')) {
     Copy-Item -LiteralPath (Join-Path $ProjectRoot $file) -Destination $StageRoot
   }
-  foreach ($directory in @('public', 'scripts')) {
-    Copy-Item -LiteralPath (Join-Path $ProjectRoot $directory) -Destination $StageRoot -Recurse
+  $publicSource = Join-Path $ProjectRoot 'public'
+  $publicTarget = Join-Path $StageRoot 'public'
+  New-Item -ItemType Directory -Path $publicTarget -Force | Out-Null
+  Get-ChildItem -LiteralPath $publicSource -Force | Where-Object { $_.Name -ne 'vendor' } | ForEach-Object {
+    Copy-Item -LiteralPath $_.FullName -Destination $publicTarget -Recurse -Force
   }
+  Copy-Item -LiteralPath (Join-Path $ProjectRoot 'scripts') -Destination $StageRoot -Recurse -Force
   $iconSource = Join-Path $ProjectRoot 'node_modules/@tabler/icons-webfont/dist'
   $iconTarget = Join-Path $StageRoot 'public/vendor/tabler-icons'
   New-Item -ItemType Directory -Path $iconTarget -Force | Out-Null

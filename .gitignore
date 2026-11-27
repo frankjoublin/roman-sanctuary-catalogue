@@ -5,6 +5,8 @@ public/vendor/
 !.env.example
 prototype-data/*
 !prototype-data/.gitkeep
+# Includes the local research usage log; never publish it with the source.
+prototype-data/usage-events.jsonl
 data/
 doc/
 *.backup.json
